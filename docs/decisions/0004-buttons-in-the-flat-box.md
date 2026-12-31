@@ -1,6 +1,6 @@
 # 0004: Put the buttons, not the picture, in the box of no height
 
-Status: accepted (2026-12-31). Supersedes 0002; blank buttons over the picture stand.
+Status: accepted (2026-12-31), confirmed in Antigravity. Supersedes 0002; blank buttons over the picture stand.
 
 **Problem:** Pip was invisible in Antigravity, while clicks on it worked. The editor gives every picture `max-height: 100%`. The picture's box had no height, so the picture had none either, and the panel paints nothing of that size. Once painted, that layout would also have kept the clicks for itself.
 
