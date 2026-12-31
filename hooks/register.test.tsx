@@ -182,11 +182,13 @@ test('terminal: a message that names no zone does nothing', async ($, on) => {
   await ui.unmount()
 })
 
-test('terminal: without clicks each touch has a key, and a tiny window gets one line', async ($, on) => {
+test('terminal: each touch has a digit, and a tiny window gets one line', async ($, on) => {
   const clock = engine(on)
   await $.session.start(START)
   const classic = await $.ui.mount(terminal(40, false))
   for (const key of ['head', 'body', 'feet', 'feed', 'split']) expect(await classic.find({ key })).toBeDefined()
+  const keys = JSON.stringify(await classic.drawn()).match(/"hotkey":"(.)"/g)
+  expect(keys).toEqual(['1', '2', '3', '4', '5'].map(key => `"hotkey":"${key}"`))
   await classic.unmount()
   const tiny = await $.ui.mount(terminal(4))
   expect(await tiny.find({ type: 'Client' })).toBeUndefined()

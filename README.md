@@ -72,16 +72,20 @@ claude plugin uninstall coco-pet@coco-claude-pet
 
 ### In the terminal
 
-Clicks need Claude Code's fullscreen layout: type `/tui fullscreen` to turn it on. In the classic layout, use the keys.
+Keep the prompt box **empty** and press a key:
 
-**Keys:** press `Ctrl+X`, then `Tab`, to go to Coco. `Esc` takes you back to the prompt.
-
-| Key | Does | When |
+| Key | One Coco | Two Cocos |
 |---|---|---|
-| `f` | Feed | One Coco |
-| `p` `t` `k` | Pet, tickle, poke | One Coco, classic layout |
-| `s` | Split or join | Always |
-| `h` | Hit the ball | Two Cocos |
+| `1` | Feed | |
+| `2` | Pet | |
+| `3` | Tickle | |
+| `4` | Poke | |
+| `5` | Split | Join |
+| `Space` | | Hit the ball |
+
+A digit takes about half a second, because Claude Code first checks whether you are typing more. Once there is text in the box, all keys type as usual. To start a prompt with a digit, type on without a pause, or type a space first.
+
+You can also click Coco in Claude Code's fullscreen layout: type `/tui fullscreen` to turn it on.
 
 Coco is about as small as Claude's own mascot. In a very small window it becomes a single line of text, such as `Coco (o_o)`. If your system or Claude Code is set to reduce motion, Coco stands still.
 
@@ -101,12 +105,14 @@ Type `/coco` and one of these words:
 
 - Nothing leaves your computer: there are no network calls and no tracking.
 - To open the laptop, Coco checks once a second whether the text in the prompt box has changed. The text is compared in memory only. It is never saved, logged or sent, and a test checks that it stays out of the saved state.
+- In a ball game in the terminal, Coco listens for the space bar, and checks that the prompt box is empty. It hears no other key you type.
 
 ## If something is wrong
 
 - **Coco does not appear:** reload the window and open a new Claude session. Run `claude plugin list` and check that `coco-pet` is enabled. Then try `/coco show`.
 - **Coco is only a line of text in the terminal:** the window is too short or too narrow for the picture. Make it bigger. A tall status line takes room too.
 - **Clicks do nothing in the terminal:** type `/tui fullscreen`, or use the keys.
+- **A key types into the prompt instead of reaching Coco:** the prompt box must be empty. Clear it and press the key again.
 - **There is no sound:** that is expected. Coco has no sounds.
 - **Anything else:** [open an issue](https://github.com/allenjohn006/Coco-claude-pet/issues) with a screenshot and your version from `claude --version`.
 
@@ -126,6 +132,7 @@ If you already installed Coco from GitHub, uninstall it and run `claude plugin m
 |---|---|
 | `hooks/sprites.ts` | The poses, one letter for each pixel. Edit these to change the art |
 | `hooks/art.ts` | Colors, moving parts and the editor's picture |
+| `hooks/mini.ts` | The small poses for the terminal, one letter for each point |
 | `hooks/cells.ts` | The terminal's picture, made of block characters |
 | `hooks/terminal.tsx` | Runs the picture inside the terminal |
 | `hooks/mood.ts` | How Coco feels: patience, sleep, walking |

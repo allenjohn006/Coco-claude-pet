@@ -1,6 +1,6 @@
 # 0009: One small Coco in the terminal, the size of Claude's mascot
 
-Status: accepted (2026-12-31), supersedes the sizes of 0008
+Status: accepted (2026-12-31), supersedes the sizes of 0008; its shrunk art is superseded by [0010](0010-hand-drawn-small-poses.md)
 
 **Problem:** Coco was 32 characters wide on a stage of 12 rows. Allen tried it and found it much too big: the terminal's rows belong to the conversation.
 

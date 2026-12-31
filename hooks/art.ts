@@ -29,7 +29,7 @@ export const colorsOf = (look: Look, coat: Coat): Colors =>
   ({ ...COATS[coat], ...FIXED, ...(MOTIONS[look].isFurious && FURIOUS[coat]) })
 
 /** Cells to move a pose sideways, so its head stays over the same spot as the idle one's. */
-export const SHIFT: Partial<Record<Pose, number>> = { sad: 2, laptop: -4, proud: -8 }
+const SHIFT: Partial<Record<Pose, number>> = { sad: 2, laptop: -4, proud: -8 }
 
 /** Names the moving part a cell belongs to, or null for one that moves with the whole pet. */
 type Part = (row: number, column: number, letter: string) => string | null
@@ -48,7 +48,7 @@ const tap = (name: string, seconds: number, delay = 0) =>
 const standing: Motion = {
   pose: 'idle', css: breathe(2.4) + blink, part: (row, _, letter) => (letter === 'K' ? 'K' : upper(row)),
 }
-export const MOTIONS: Record<Look, Motion> = {
+const MOTIONS: Record<Look, Motion> = {
   idle: standing,
   working: standing,
   sleep: { pose: 'sleep', css: breathe(4), part: row => (row < 9 ? 'up' : null) },

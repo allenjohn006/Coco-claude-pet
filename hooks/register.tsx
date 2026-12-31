@@ -25,8 +25,9 @@ const BLANK = '\u2003'
 const PET_BLANKS = 6
 const BLANKS_PER_COLUMN = 0.48
 const ZONES = [['head', 'pet'], ['body', 'tickle'], ['feet', 'poke']] as const
-/** Without fullscreen the terminal reports no clicks, so each touch has a key there. */
-const KEYS = { pet: 'p', tickle: 't', poke: 'k' } as const
+// A digit alone in an empty prompt box presses a button above it; a letter would need the band's focus first.
+// Claude Code waits a moment for more text before it presses, so the ball, which needs speed, has the space bar.
+const KEYS = { feed: '1', pet: '2', tickle: '3', poke: '4', split: '5' } as const
 const HELP = 'pet, tickle, poke, feed, split (or join), hit, hide, show'
 /** Tools that stop and wait for the person. */
 const ASKS = new Set(['AskUserQuestion', 'ExitPlanMode'])
@@ -261,15 +262,23 @@ export const register: Register = on => {
         )}
         <Box flexDirection="row" flexWrap="nowrap" gap={2}>
           {!isPicture && <Text wrap="end">{`Coco ${FACES[pet.look]} ${says}`.trimEnd()}</Text>}
-          {rally !== null && action('hit', 'h', 'Hit', () => play($, hit))}
-          {rally === null && action('feed', 'f', 'Feed', () => touchPet($, 'feed'))}
-          {rally === null && !isFullscreen && ZONES.map(([key, kind]) =>
+          {rally !== null && <Button key="hit" plain dimColor label="space: Hit" onPress={() => play($, hit)} />}
+          {rally === null && action('feed', KEYS.feed, 'Feed', () => touchPet($, 'feed'))}
+          {rally === null && ZONES.map(([key, kind]) =>
             action(key, KEYS[kind], kind[0]!.toUpperCase() + kind.slice(1), () => touchPet($, kind)))}
-          {action('split', 's', rally === null ? 'Split' : 'Join', () => split($))}
+          {action('split', KEYS.split, rally === null ? 'Split' : 'Join', () => split($))}
           {rally !== null && <Text wrap="end">{rallyText(rally, best)}</Text>}
         </Box>
       </Box>
     )
+  }).catch(($, e, next) => next(e))
+
+  // The space bar hits the ball while the prompt box is empty. Only this one key is heard, and only its box is checked.
+  on('ui.key', { component: 'Prompt', key: 'space' }, async ($, e, next) => {
+    if ((await read($, rallyState)) === null || (await read($, hiddenState))) return next(e)
+    if ((await $.prompt.read()).text !== '') return next(e)
+    await play($, hit)
+    return {}
   }).catch(($, e, next) => next(e))
 
   // A click in the terminal. The message is only trusted to name a zone.
