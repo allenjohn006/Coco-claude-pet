@@ -3,6 +3,8 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { ClaudeStatus, Look, Pet, Rally } from '../types'
 import { FULL_WIDTH, PET_HEIGHT, petSvg, rallySvg } from './art'
+import { FACES, STAGE_ROWS, hasRoom } from './cells'
+import type { Actor, Scene } from './cells'
 import { LAST_SPOT, follow, newPet, send, tick, touch, type, walkMs } from './mood'
 import type { Touch } from './mood'
 import { hit, land, newRally, wait } from './rally'
@@ -23,6 +25,9 @@ const BLANK = '\u2003'
 const PET_BLANKS = 6
 const BLANKS_PER_COLUMN = 0.48
 const ZONES = [['head', 'pet'], ['body', 'tickle'], ['feet', 'poke']] as const
+// A digit alone in an empty prompt box presses a button above it; a letter would need the band's focus first.
+// Claude Code waits a moment for more text before it presses, so the ball, which needs speed, has the space bar.
+const KEYS = { feed: '1', pet: '2', tickle: '3', poke: '4', split: '5' } as const
 const HELP = 'pet, tickle, poke, feed, split (or join), hit, hide, show'
 /** Tools that stop and wait for the person. */
 const ASKS = new Set(['AskUserQuestion', 'ExitPlanMode'])
@@ -78,11 +83,30 @@ function twinLooks(rally: Rally): [left: Look, right: Look] {
   return rally.phase === 'out' ? ['wave', 'idle'] : ['idle', 'wave']
 }
 
+/** What Coco says during a rally: news about Claude goes first. */
+function rallySays(pet: Pet, rally: Rally): string {
+  if (pet.look === 'cheer' || pet.look === 'wave') return pet.says
+  return rally.phase === 'missed' ? 'Oh no!' : ''
+}
+
 function rallyText(rally: Rally, best: number): string {
   const score = `Rally ${rally.score} \u00b7 best ${best}`
   if (rally.phase === 'ready') return 'Hit the ball!'
   if (rally.phase === 'missed') return `Missed! ${score}`
   return score
+}
+
+/** The same scene as the editor's, for the terminal's own drawing module. */
+function sceneOf(columns: number, pet: Pet, rally: Rally | null): Scene {
+  const at = (look: Look, coat: Actor['coat'], says: string, to: number, from = to, ms = 0): Actor =>
+    ({ look, coat, says, from, to, walkMs: ms })
+  if (rally === null) {
+    const me = at(pet.look, 'red', pet.says, pet.spot / LAST_SPOT, pet.from / LAST_SPOT, walkMs(pet))
+    return { columns, beat: pet.beat, actors: [me], ball: null }
+  }
+  const [twin, me] = twinLooks(rally)
+  const actors = [at(twin, 'purple', '', 0), at(me, 'red', rallySays(pet, rally), 1)]
+  return { columns, beat: rally.flight, actors, ball: { phase: rally.phase, flightMs: rally.flightMs } }
 }
 
 export const register: Register = on => {
@@ -155,8 +179,8 @@ export const register: Register = on => {
     return ran
   }).catch(($, e, next) => next(e))
 
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    if (e.surface !== 'vscode' || e.props.hasSurvey || (await read($, hiddenState))) return next(e)
+  on('ui.render', { component: 'AbovePrompt', surface: 'vscode' }, async ($, e, next) => {
+    if (e.props.hasSurvey || (await read($, hiddenState))) return next(e)
     const pet = await read($, petState)
     const rally = await read($, rallyState)
     const best = await read($, bestState)
@@ -189,8 +213,7 @@ export const register: Register = on => {
 
     if (rally !== null) {
       const [twin, me] = twinLooks(rally)
-      const isNews = pet.look === 'cheer' || pet.look === 'wave'
-      const says = isNews ? pet.says : rally.phase === 'missed' ? 'Oh no!' : ''
+      const says = rallySays(pet, rally)
       return (
         <Box flexDirection="column">
           {stage(rallySvg(rally, twin, me, says), `Coco and its twin. ${says}`, [1, 1], () => play($, hit))}
@@ -215,6 +238,56 @@ export const register: Register = on => {
       </Box>
     )
   }).catch(($, e, next) => next(e))
+
+  on('ui.render', { component: 'AbovePrompt', surface: 'terminal' }, async ($, e, next) => {
+    if (e.props.hasSurvey || (await read($, hiddenState))) return next(e)
+    const pet = await read($, petState)
+    const rally = await read($, rallyState)
+    const best = await read($, bestState)
+    const { Box, Button, Client, Text } = $.ui.resolve(e)
+    const { bodyColumns, maxRows } = e.props
+    const isFullscreen = e.viewport?.isFullscreen === true
+    const isPicture = hasRoom(maxRows, bodyColumns, isFullscreen, rally !== null)
+
+    const action = (key: string, hotkey: string, label: string, press: () => Promise<void>) => (
+      <Button key={key} plain dimColor hotkey={hotkey} label={label} onPress={press} />
+    )
+    // In one line nobody sees the ball, so Coco calls it.
+    const says = rally === null ? pet.says : rallySays(pet, rally) || (rally.phase === 'back' ? 'Here it comes!' : '')
+    return (
+      <Box flexDirection="column">
+        {isPicture && (
+          <Client key="stage" module="./terminal.tsx" width={bodyColumns} height={STAGE_ROWS}
+            props={sceneOf(bodyColumns, pet, rally)} />
+        )}
+        <Box flexDirection="row" flexWrap="nowrap" gap={2}>
+          {!isPicture && <Text wrap="end">{`Coco ${FACES[pet.look]} ${says}`.trimEnd()}</Text>}
+          {rally !== null && <Button key="hit" plain dimColor label="space: Hit" onPress={() => play($, hit)} />}
+          {rally === null && action('feed', KEYS.feed, 'Feed', () => touchPet($, 'feed'))}
+          {rally === null && ZONES.map(([key, kind]) =>
+            action(key, KEYS[kind], kind[0]!.toUpperCase() + kind.slice(1), () => touchPet($, kind)))}
+          {action('split', KEYS.split, rally === null ? 'Split' : 'Join', () => split($))}
+          {rally !== null && <Text wrap="end">{rallyText(rally, best)}</Text>}
+        </Box>
+      </Box>
+    )
+  }).catch(($, e, next) => next(e))
+
+  // The space bar hits the ball while the prompt box is empty. Only this one key is heard, and only its box is checked.
+  on('ui.key', { component: 'Prompt', key: 'space' }, async ($, e, next) => {
+    if ((await read($, rallyState)) === null || (await read($, hiddenState))) return next(e)
+    if ((await $.prompt.read()).text !== '') return next(e)
+    await play($, hit)
+    return {}
+  }).catch(($, e, next) => next(e))
+
+  // A click in the terminal. The message is only trusted to name a zone.
+  on('ui.message', { element: 'stage' }, async ($, e, next) => {
+    const zone = ZONES.find(([key]) => key === e.data)
+    if (zone === undefined) return next(e)
+    await ((await read($, rallyState)) === null ? touchPet($, zone[1]) : play($, hit))
+    return next(e)
+  })
 
   // Coco stands on top of the other plugins' rows.
   on('ui.render', { component: 'AbovePromptList' }, ($, e, next) => {
