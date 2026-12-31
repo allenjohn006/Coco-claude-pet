@@ -47,7 +47,7 @@ vscode-pets is also on [Open VSX](https://open-vsx.org/extension/tonybaloney/vsc
 
 Pip lives inside Claude Code, on top of the prompt box. There is no window to open, which also answers the "no extra panel" request.
 
-1. **Touch with a mood.** Head, body and feet react differently, and too much poking ends in a scream. Clicks work through invisible buttons over the picture ([ADR 0002](decisions/0002-invisible-buttons.md)).
+1. **Touch with a mood.** Head, body and feet react differently, and too much poking ends in a scream. Clicks work through invisible buttons over the picture ([ADR 0004](decisions/0004-buttons-in-the-flat-box.md)).
 2. **Awareness of Claude.** Pip plays while Claude works, waves when Claude needs an answer and cheers when it is done, so you can look away and still notice the end.
 3. **A two-pet ball game.** Pip splits into twins that pass a ball. A rally fits into a one-minute wait.
 

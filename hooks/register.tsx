@@ -14,8 +14,9 @@ const hiddenState = atom({ plugin: 'pip-pet', key: 'isHidden' } as const, false)
 
 const TICK_MS = 1_000
 const STEP = 3
-// The editor draws a button's label and nothing else, and ignores a picture inside it. So the picture sits
-// in a box of no height and blank buttons follow it, over the picture: see docs/decisions/0002.
+// The editor draws a button's label and nothing else, and ignores a picture inside it. So blank buttons lie
+// over the picture, in a box of no height. The picture itself must never sit in such a box: the editor caps
+// a picture at its parent's height. See docs/decisions/0004.
 const BLANK = '\u2003'.repeat(5)
 const ZONES = [['head', 'pet'], ['body', 'tickle'], ['feet', 'poke']] as const
 const HELP = 'pet, tickle, poke, feed, split (or join), hit, hide, show'
@@ -68,6 +69,10 @@ function rallyText(rally: Rally, best: number): string {
 }
 
 export const register: Register = on => {
+  // A background agent can outlive the turn, so its tools do not mean that Claude is busy.
+  let isTurnRunning = false
+  const status = (): ClaudeStatus => (isTurnRunning ? 'working' : 'idle')
+
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     const now = await $.clock.now()
@@ -102,12 +107,18 @@ export const register: Register = on => {
   })
 
   on('turn.start', async ($, e, next) => {
-    if (e.agentId === undefined) await followClaude($, 'working')
+    if (e.agentId === undefined) {
+      isTurnRunning = true
+      await followClaude($, 'working')
+    }
     return next(e)
   }).catch(($, e, next) => next(e))
 
   on('turn.complete', async ($, e, next) => {
-    if (e.agentId === undefined) await followClaude($, 'idle', e.reason === 'answer')
+    if (e.agentId === undefined) {
+      isTurnRunning = false
+      await followClaude($, 'idle', e.reason === 'answer')
+    }
     return next(e)
   }).catch(($, e, next) => next(e))
 
@@ -118,9 +129,10 @@ export const register: Register = on => {
 
   // `tool.run` comes after the permission is given, so Claude no longer waits, unless the tool itself asks.
   on('tool.run', async ($, e, next) => {
-    await followClaude($, ASKS.has(e.tool) ? 'waiting' : 'working')
+    if (e.agentId === undefined) isTurnRunning = true
+    await followClaude($, ASKS.has(e.tool) ? 'waiting' : status())
     const ran = await next(e)
-    if (ASKS.has(e.tool)) await followClaude($, 'working')
+    if (ASKS.has(e.tool)) await followClaude($, status())
     return ran
   }).catch(($, e, next) => next(e))
 
@@ -131,14 +143,15 @@ export const register: Register = on => {
     const best = await read($, bestState)
     const { Box, Button, Svg, Text } = $.ui.resolve(e)
 
-    const picture = (source: string, width: number, alt: string) => (
-      <Box flexDirection="column" height={0}>
-        <Svg source={source} width={width} height={PET_HEIGHT} alt={alt} />
-      </Box>
-    )
-    const zones = (press: (kind: Touch) => Promise<void>) => (
+    // `flex-end` in a box of no height pushes the buttons up, over the picture. They come after it, so they get the clicks.
+    const touchable = (source: string, alt: string, press: (kind: Touch) => Promise<void>) => (
       <Box flexDirection="column">
-        {ZONES.map(([key, kind]) => <Button key={key} plain label={BLANK} onPress={() => press(kind)} />)}
+        <Svg source={source} width={PET_WIDTH} height={PET_HEIGHT} alt={alt} />
+        <Box flexDirection="column" height={0} justifyContent="flex-end">
+          <Box flexDirection="column">
+            {ZONES.map(([key, kind]) => <Button key={key} plain label={BLANK} onPress={() => press(kind)} />)}
+          </Box>
+        </Box>
       </Box>
     )
     const action = (key: string, label: string, press: () => Promise<void>) => (
@@ -153,10 +166,7 @@ export const register: Register = on => {
           <Box flexDirection="row" flexWrap="nowrap">
             <Svg source={petSvg(left, 'peach', rally.flight)} width={PET_WIDTH} height={PET_HEIGHT} alt="Pip's twin" />
             <Svg source={courtSvg(rally)} width={COURT_WIDTH} height={PET_HEIGHT} alt="The ball" />
-            <Box flexDirection="column">
-              {picture(petSvg(right, 'mint', rally.flight), PET_WIDTH, 'Pip')}
-              {zones(() => play($, hit))}
-            </Box>
+            {touchable(petSvg(right, 'mint', rally.flight), 'Pip', () => play($, hit))}
           </Box>
           <Box flexDirection="row" gap={1} alignItems="center">
             <Text>{isNews ? pet.says : rallyText(rally, best)}</Text>
@@ -170,8 +180,7 @@ export const register: Register = on => {
     return (
       <Box flexDirection="row" flexWrap="nowrap" alignItems="center">
         <Box flexDirection="column" marginLeft={pet.spot * STEP}>
-          {picture(petSvg(pet.look, 'mint', pet.beat), PET_WIDTH, `Pip: ${pet.look}`)}
-          {zones(kind => touchPet($, kind))}
+          {touchable(petSvg(pet.look, 'mint', pet.beat), `Pip: ${pet.look}`, kind => touchPet($, kind))}
         </Box>
         <Box flexDirection="column">
           <Text bold={pet.look === 'scream' || pet.look === 'wave'}>{pet.says === '' ? ' ' : pet.says}</Text>

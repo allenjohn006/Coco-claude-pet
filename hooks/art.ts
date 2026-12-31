@@ -12,7 +12,7 @@ const BODY = [
   '.BBBBBBBBBBBBBB.',
   '.BBBBBBBBBBBBBB.',
   '.BBBBBBBBBBBBBB.',
-  '..BBBWWWWWWBBB..',
+  '..BBBBBBBBBBBB..',
   '...BBBBBBBBBB...',
   '...FFF....FFF...',
 ]
@@ -24,17 +24,19 @@ export const COURT_WIDTH = 170
 export type Coat = 'mint' | 'peach'
 type Colors = Record<string, string>
 const COATS: Record<Coat, Colors> = {
-  mint: { L: '#4f9d4a', B: '#5cc8b0', W: '#d8f5ea', F: '#3a9a86' },
-  peach: { L: '#4f9d4a', B: '#f2a48c', W: '#fde7dc', F: '#c9745c' },
+  mint: { L: '#4f9d4a', B: '#5cc8b0', F: '#3a9a86' },
+  peach: { L: '#4f9d4a', B: '#f2a48c', F: '#c9745c' },
 }
 const RED = '#e5484d'
 const INK = '#22302d'
+const BLUSH = '#f29a9a'
 
 type Spot = readonly [x: number, y: number, width: number, height: number, color?: string]
 
-const OPEN: Spot[] = [[4, 6, 2, 2], [10, 6, 2, 2], [4, 6, 1, 1, '#fff'], [10, 6, 1, 1, '#fff']]
+// Tall eyes with the shine at the same side: a shine at the outer corners reads as a glare.
+const OPEN: Spot[] = [[4, 5, 2, 3], [10, 5, 2, 3], [4, 5, 1, 1, '#fff'], [10, 5, 1, 1, '#fff'], [2, 8, 2, 1, BLUSH], [12, 8, 2, 1, BLUSH]]
 const SHUT: Spot[] = [[4, 7, 2, 1], [10, 7, 2, 1]]
-const GLAD: Spot[] = [[3, 7, 1, 1], [4, 6, 2, 1], [6, 7, 1, 1], [9, 7, 1, 1], [10, 6, 2, 1], [12, 7, 1, 1]]
+const GLAD: Spot[] = [[3, 7, 1, 1], [4, 6, 2, 1], [6, 7, 1, 1], [9, 7, 1, 1], [10, 6, 2, 1], [12, 7, 1, 1], [2, 8, 2, 1, BLUSH], [12, 8, 2, 1, BLUSH]]
 const CROSS: Spot[] = [[3, 5, 1, 1], [4, 6, 2, 2], [11, 6, 2, 2], [13, 5, 1, 1], [4, 5, 1, 1], [12, 5, 1, 1]]
 const SPUN: Spot[] = [[3, 5, 1, 1], [5, 5, 1, 1], [4, 6, 1, 1], [3, 7, 1, 1], [5, 7, 1, 1], [10, 5, 1, 1], [12, 5, 1, 1], [11, 6, 1, 1], [10, 7, 1, 1], [12, 7, 1, 1]]
 const SMILE: Spot[] = [[6, 8, 1, 1], [7, 9, 2, 1], [9, 8, 1, 1]]
@@ -44,7 +46,7 @@ const LAUGH: Spot[] = [[6, 8, 4, 1], [7, 9, 2, 1, RED]]
 const YELL: Spot[] = [[6, 8, 4, 3], [7, 9, 2, 2, RED]]
 
 type Move = 'breathe' | 'bounce' | 'shake' | 'wobble' | 'jump' | 'none'
-type Style = { face: Spot[]; move: Move; seconds: number; body?: string; belly?: string }
+type Style = { face: Spot[]; move: Move; seconds: number; body?: string }
 
 const STYLES: Record<Look, Style> = {
   idle: { face: [...OPEN, ...SMILE], move: 'breathe', seconds: 2.4 },
@@ -56,8 +58,8 @@ const STYLES: Record<Look, Style> = {
   annoyed: { face: [...SHUT, ...FROWN], move: 'breathe', seconds: 1.2 },
   angry: { face: [...CROSS, ...FROWN], move: 'shake', seconds: 0.25, body: '#e8806b' },
   scream: { face: [...CROSS, ...YELL], move: 'shake', seconds: 0.12, body: RED },
-  // Turned away: no face, no belly.
-  sulk: { face: [], move: 'breathe', seconds: 3, belly: COATS.mint.B },
+  // Turned away: no face.
+  sulk: { face: [], move: 'breathe', seconds: 3 },
   grumpy: { face: [...SHUT, ...FROWN], move: 'shake', seconds: 0.4 },
   eat: { face: [...GLAD, ...LAUGH], move: 'bounce', seconds: 0.4 },
   wave: { face: [...OPEN, ...LAUGH], move: 'jump', seconds: 0.8 },
@@ -91,8 +93,8 @@ const svg = (width: number, beat: number, css: string, inside: string) =>
 
 /** `beat` changes the source, so the editor starts the animation again for the same look. */
 export function petSvg(look: Look, coat: Coat, beat: number): string {
-  const { face, move, seconds, body, belly } = STYLES[look]
-  const colors: Colors = { ...COATS[coat], ...(body && { B: body }), ...(belly && { W: belly }) }
+  const { face, move, seconds, body } = STYLES[look]
+  const colors: Colors = { ...COATS[coat], ...(body && { B: body }) }
   const css =
     `.pet{transform-box:fill-box;transform-origin:50% 100%;animation:m ${seconds}s ease-in-out infinite}` +
     `@keyframes m{${FRAMES[move]}}`

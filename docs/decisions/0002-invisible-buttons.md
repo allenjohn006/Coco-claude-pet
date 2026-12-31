@@ -1,6 +1,6 @@
 # 0002: Make the picture clickable with invisible buttons
 
-Status: accepted (2026-12-31), not yet confirmed in the real panel
+Status: superseded by [0004](0004-buttons-in-the-flat-box.md) (2026-12-31)
 
 **Problem:** in the VS Code panel a Button draws only its label, so a picture inside it is dropped. Pip has to be hit directly.
 

@@ -15,6 +15,7 @@ function engine(on: On) {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('tool.run', () => ({ result: {} }) as never)
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
     return <Text>engine</Text>
@@ -74,4 +75,36 @@ test('other surfaces are left alone', async ($, on) => {
     expect(await ui.find({ type: 'Text', text: /engine/ })).toBeDefined()
     await ui.unmount()
   }
+})
+
+type Node = { type?: string; props?: { height?: unknown }; children?: unknown[] }
+
+/** The pictures of a tree, each with the nearest height set around it. */
+function pictures(node: unknown, height?: unknown): unknown[] {
+  const { type, props, children = [] } = (node ?? {}) as Node
+  if (type === 'Svg') return [height]
+  return children.flatMap(child => pictures(child, props?.height ?? height))
+}
+
+// The editor caps a picture at its parent's height, so in a box of no height it is never painted.
+test('no picture sits in a box with a height, alone or split', async ($, on) => {
+  engine(on)
+  await $.session.start(START)
+  const ui = await $.ui.mount(mounted('vscode'))
+  expect(pictures(await ui.drawn())).toEqual([undefined])
+  await ui.press({ key: 'split' })
+  expect(pictures(await ui.drawn())).toEqual([undefined, undefined, undefined])
+  await ui.unmount()
+})
+
+test("a background agent's tool leaves a resting Pip alone; Claude's own wakes it", async ($, on) => {
+  engine(on)
+  await $.session.start(START)
+  const ui = await $.ui.mount(mounted('vscode'))
+  const looks = async () => JSON.stringify(await ui.drawn()).match(/Pip: (\w+)/)?.[1]
+  await $.tool.run({ tool: 'Bash', tool_use_id: 'u1', command: 'ls', agentId: 'a1' } as never)
+  expect(await looks()).toBe('idle')
+  await $.tool.run({ tool: 'Bash', tool_use_id: 'u2', command: 'ls' } as never)
+  expect(await looks()).toBe('working')
+  await ui.unmount()
 })
