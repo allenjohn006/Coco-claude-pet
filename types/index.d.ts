@@ -18,7 +18,7 @@ export type Pet = {
   claude: ClaudeStatus
   /** The person is writing a prompt. What they write is never kept. */
   isTyping: boolean
-  /** Steps from the left edge, and the step it last walked from. */
+  /** Where it stands or walks to, in steps from the left edge, and where that walk began. */
   spot: number
   from: number
   walkedAt: number

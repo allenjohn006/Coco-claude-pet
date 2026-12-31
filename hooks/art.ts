@@ -4,9 +4,13 @@ import type { Pose } from './sprites'
 
 const CELL = 3
 const GROUND = 72
-export const PET_WIDTH = 96
+const PET_WIDTH = 96
 export const PET_HEIGHT = GROUND + 2
-export const WALK_MS = 2_000
+/** Wider than any panel: the editor cuts a picture down to the room there is. */
+export const FULL_WIDTH = 4_000
+/** Room at the pet's left for the laptop it holds up, and at its right for its longest leg. */
+const LEFT_ROOM = 24
+const RIGHT_ROOM = 6
 
 export type Coat = 'red' | 'purple'
 type Colors = Record<string, string>
@@ -123,11 +127,46 @@ function poseSvg(pose: Pose, colors: Colors, part: Part = () => null): string {
     .map(([name, shapes]) => (name === '' ? shapes : `<g class="${name}">${shapes}</g>`)).join('')
 }
 
-const svg = (width: number, beat: number, css: string, inside: string) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${PET_HEIGHT}" viewBox="0 0 ${width} ${PET_HEIGHT}" ` +
-  `shape-rendering="crispEdges" data-beat="${beat}"><style>${css}` +
+/** With no `viewBox` and a width of 100%, one unit is one pixel and `%` is a share of the real width. */
+const svg = (beat: number, css: string, inside: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="${PET_HEIGHT}" ` +
+  `shape-rendering="crispEdges" data-beat="${beat}"><style>.at{transform-box:view-box}${css}` +
   '@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>' +
-  rect(0, GROUND, width, 2, '#80808066') + inside + '</svg>'
+  `<rect y="${GROUND}" width="100%" height="2" fill="#80808066"/>${inside}</svg>`
+
+/** The place at `share` of the way from the left end of the band to the right one. */
+const placeAt = (share: number) =>
+  `translateX(calc(${LEFT_ROOM}px + (100% - ${LEFT_ROOM + PET_WIDTH + RIGHT_ROOM}px) * ${share.toFixed(3)}))`
+
+/** Two pets in one picture move apart only if their styles have names of their own. */
+const scoped = (css: string, id: string) => css
+  .replace(/@keyframes (\w+)/g, `@keyframes ${id}$1`)
+  .replace(/animation:(\w+)/g, `animation:${id}$1`)
+  .replace(/\.([A-Za-z]\w*)(?=[,{])/g, `.${id} .$1`)
+
+const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+const bubbleWidth = (says: string) => Math.round(says.length * 7.6) + 20
+
+/** A comic speech bubble beside the head, with a tail that points at it. */
+function bubble(says: string, isLeft: boolean): string {
+  if (says === '') return ''
+  const width = bubbleWidth(says)
+  const x = isLeft ? 8 - width : PET_WIDTH - 8
+  const box = (grow: number, color: string) =>
+    rect(x + 3 - grow, 3 - grow, width - 6 + 2 * grow, 24 + 2 * grow, color) +
+    rect(x - grow, 6 - grow, width + 2 * grow, 18 + 2 * grow, color)
+  const tail = [0, 1, 2].map(i => {
+    const size = 9 - 3 * i
+    const left = isLeft ? x + width - 15 + 3 * i + (9 - size) : x + 6 - 3 * i
+    return [rect(left - 2, 27 + 3 * i, size + 4, 5, INK), rect(left, 26 + 3 * i, size, 4, PAPER)]
+  })
+  return `<g class="say">${box(2, INK)}${tail.map(t => t[0]).join('')}${box(0, PAPER)}${tail.map(t => t[1]).join('')}` +
+    `<text x="${x + width / 2}" y="20" text-anchor="middle" font-family="Consolas,monospace" font-size="13" font-weight="700" fill="${INK}">` +
+    `${escaped(says)}</text></g>`
+}
+const INK = '#1d1512'
+const PAPER = '#f7f2e8'
+const SAY_CSS = '.say{animation:say .18s steps(3) both}@keyframes say{from{transform:translateY(8px);opacity:0}}'
 
 function dreams(): string {
   const z = (x: number, y: number, size: number, delay: number) =>
@@ -137,45 +176,61 @@ function dreams(): string {
 }
 const DREAM_CSS = '.z{animation:z 3s ease-in-out infinite backwards}@keyframes z{0%{opacity:0}40%{opacity:1}100%{opacity:0}}'
 
-/** Where the pet is in its picture, in pixels, and where it walks from. */
-export type Place = { width: number; x: number; from: number }
-const ALONE: Place = { width: PET_WIDTH, x: 0, from: 0 }
+/** Where the pet stands or walks to, and where that walk began: 0 is the left end of the band, 1 the right one. */
+export type Walk = { to: number; from: number; ms: number }
 
-/** `beat` changes the source, so the editor starts the animation again for the same look. */
-export function petSvg(look: Look, coat: Coat, beat: number, { width, x, from }: Place = ALONE): string {
+/** One pet in its place. `id` keeps its styles apart from another pet's. */
+function petAt(id: string, look: Look, coat: Coat, { to, from, ms }: Walk, says: string, isLeft: boolean) {
   const { pose, css, part, isFurious } = MOTIONS[look]
   const colors = { ...COATS[coat], ...FIXED, ...(isFurious && FURIOUS[coat]) }
   const still = `<g class="pet">${poseSvg(pose, colors, part)}</g>${look === 'sleep' ? dreams() : ''}`
-  const at = (inside: string) => `<g transform="translate(${x} 0)">${inside}</g>`
-  if (look !== 'working' || from === x) return svg(width, beat, css + (look === 'sleep' ? DREAM_CSS : ''), at(still))
+  const base = `.${id}{transform:${placeAt(to)}}` + scoped(css + (look === 'sleep' ? DREAM_CSS : '') + SAY_CSS, id)
+  const wrap = (inside: string) => `<g class="at ${id}">${inside}${bubble(says, isLeft)}</g>`
+  if (from === to) return { css: base, body: wrap(still) }
   // One picture holds the whole walk: two leg positions take turns on the way, then the pet stands.
-  const time = `${WALK_MS}ms`
   const walk =
-    `.go{animation:go ${time} linear both}@keyframes go{from{transform:translateX(${from - x}px)}}` +
-    `.wa,.wb{opacity:0;animation:wa .4s steps(1) ${WALK_MS / 400}}.wb{animation-name:wb}` +
+    `.${id}{animation:${id}go ${ms}ms linear both}@keyframes ${id}go{from{transform:${placeAt(from)}}}` +
+    `.wa,.wb{opacity:0;animation:wa .4s steps(1) ${ms / 400}}.wb{animation-name:wb}` +
     '@keyframes wa{0%{opacity:1}50%{opacity:0}}@keyframes wb{0%{opacity:0}50%{opacity:1}}' +
-    `.still{animation:still ${time} steps(1)}@keyframes still{0%,to{opacity:0}}`
-  return svg(width, beat, css + walk, at(
-    `<g class="go"><g class="wa">${poseSvg('walkA', colors)}</g><g class="wb">${poseSvg('walkB', colors)}</g></g>` +
-    `<g class="still">${still}</g>`,
-  ))
+    `.still{animation:still ${ms}ms steps(1)}@keyframes still{0%,to{opacity:0}}`
+  return {
+    css: base + walk,
+    body: wrap(`<g class="wa">${poseSvg('walkA', colors)}</g><g class="wb">${poseSvg('walkB', colors)}</g><g class="still">${still}</g>`),
+  }
 }
 
-/** The space between the twins, with the ball in it. */
-export function courtSvg(rally: Rally, width: number): string {
-  const right = width - 8
+/**
+ * The band with one pet. `beat` changes the source, so the editor starts the animation again for the same look.
+ * `room` is the band's width in pixels, roughly: it only decides on which side the bubble fits.
+ */
+export function petSvg(look: Look, says: string, beat: number, walk: Walk, room: number): string {
+  const isLeft = (1 - walk.to) * (room - LEFT_ROOM - PET_WIDTH - RIGHT_ROOM) < bubbleWidth(says)
+  const pet = petAt('me', look, 'red', walk, says, isLeft)
+  return svg(beat, pet.css, pet.body)
+}
+
+const standAt = (to: number): Walk => ({ to, from: to, ms: 0 })
+
+/** The band with the twins at its ends and the ball between them. */
+export function rallySvg(rally: Rally, twin: Look, me: Look, says: string): string {
+  const left = petAt('you', twin, 'purple', standAt(0), '', false)
+  const right = petAt('me', me, 'red', standAt(1), says, true)
   const ball = rect(-6, -4, 12, 8, '#e8a840') + rect(-4, -6, 8, 12, '#e8a840') + rect(-4, -4, 4, 4, '#fbe3b0')
+  const near = `${LEFT_ROOM + PET_WIDTH + 6}px`
+  const far = `calc(100% - ${PET_WIDTH + RIGHT_ROOM + 6}px)`
+  const css = left.css + right.css
+  const x = (to: string) => `transform:translateX(${to})`
   if (rally.phase === 'ready' || rally.phase === 'missed') {
-    const x = rally.phase === 'ready' ? right : Math.round(width * 0.7)
-    return svg(width, rally.flight, '', `<g transform="translate(${x} ${GROUND - 6})">${ball}</g>`)
+    const place = rally.phase === 'ready' ? far : '70%'
+    return svg(rally.flight, `${css}.x{${x(place)}}`,
+      `${left.body}${right.body}<g class="at x"><g transform="translate(0 ${GROUND - 6})">${ball}</g></g>`)
   }
-  const [from, to] = rally.phase === 'out' ? [right, 8] : [8, right]
+  const [from, to] = rally.phase === 'out' ? [far, near] : [near, far]
   const time = `${rally.flightMs}ms`
   // Sideways at an even speed, up and down along a curve: an arc from two simple moves.
-  const css =
-    `.x{animation:x ${time} linear both}.y{animation:y ${time} both}` +
-    `@keyframes x{from{transform:translateX(${from}px)}to{transform:translateX(${to}px)}}` +
+  return svg(rally.flight, css +
+    `.x{animation:x ${time} linear both}.y{animation:y ${time} both}@keyframes x{from{${x(from)}}to{${x(to)}}}` +
     '@keyframes y{0%{transform:translateY(50px);animation-timing-function:ease-out}' +
-    '50%{transform:translateY(12px);animation-timing-function:ease-in}100%{transform:translateY(50px)}}'
-  return svg(width, rally.flight, css, `<g class="x"><g class="y">${ball}</g></g>`)
+    '50%{transform:translateY(12px);animation-timing-function:ease-in}100%{transform:translateY(50px)}}',
+  `${left.body}${right.body}<g class="at x"><g class="y">${ball}</g></g>`)
 }

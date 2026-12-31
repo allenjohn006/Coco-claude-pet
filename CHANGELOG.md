@@ -14,8 +14,13 @@
 - `/pip` command, so everything works without a mouse.
 
 ### Changed
+- The pet uses the full width of the panel and also walks when nothing happens: it looked stuck in a corner.
+- Reactions appear in a comic bubble beside the head, and the buttons sit below the pet.
+- The pet falls asleep after 20 seconds instead of 45.
+- The twins stand at both ends of the panel, so the ball crosses all of it.
 - Pip's resting face has round eyes and pink cheeks: the old one looked angry, which hid its real moods.
 
 ### Fixed
+- A touch during a walk stops the pet where it is, and clicks work along the whole way.
 - Pip was invisible in the editor, because its picture sat in a box of no height ([ADR 0004](docs/decisions/0004-buttons-in-the-flat-box.md)).
 - A background agent's tools no longer make Pip look busy after the turn has ended.

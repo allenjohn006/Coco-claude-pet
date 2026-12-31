@@ -2,12 +2,12 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { ClaudeStatus, Look, Pet, Rally } from '../types'
-import { PET_HEIGHT, PET_WIDTH, courtSvg, petSvg } from './art'
-import { LAST_SPOT, follow, newPet, send, tick, touch, type } from './mood'
+import { FULL_WIDTH, PET_HEIGHT, petSvg, rallySvg } from './art'
+import { LAST_SPOT, follow, newPet, send, tick, touch, type, walkMs } from './mood'
 import type { Touch } from './mood'
 import { hit, land, newRally, wait } from './rally'
 
-const petState = atom({ plugin: 'pip-pet', key: 'pet' } as const, newPet(0), { shape: 'pet-2' })
+const petState = atom({ plugin: 'pip-pet', key: 'pet' } as const, newPet(0), { shape: 'pet-3' })
 const rallyState = atom({ plugin: 'pip-pet', key: 'rally' } as const, null)
 const bestState = atom({ plugin: 'pip-pet', key: 'best' } as const, 0)
 const hiddenState = atom({ plugin: 'pip-pet', key: 'isHidden' } as const, false)
@@ -15,13 +15,13 @@ const hiddenState = atom({ plugin: 'pip-pet', key: 'isHidden' } as const, false)
 const TICK_MS = 1_000
 /** The laptop closes this long after the last change in the prompt box. */
 const STOPPED_TYPING_MS = 4_000
-/** Room at the pet's left for the laptop it holds up, and at its right for its longest leg. */
-const LEFT_ROOM = 24
-const RIGHT_ROOM = 6
 // The editor draws a button's label and nothing else, and ignores a picture inside it. So blank buttons lie
 // over the picture, in a box of no height. The picture itself must never sit in such a box: the editor caps
 // a picture at its parent's height. See docs/decisions/0004.
-const BLANK = '\u2003'.repeat(6)
+const BLANK = '\u2003'
+/** How many blanks cover the pet, and how many more cover one column of the band: a little less than it takes. */
+const PET_BLANKS = 6
+const BLANKS_PER_COLUMN = 0.48
 const ZONES = [['head', 'pet'], ['body', 'tickle'], ['feet', 'poke']] as const
 const HELP = 'pet, tickle, poke, feed, split (or join), hit, hide, show'
 /** Tools that stop and wait for the person. */
@@ -45,7 +45,8 @@ type Desk = { draft: string | undefined; typedAt: number }
 
 async function look($: $, desk: Desk): Promise<void> {
   const at = await $.clock.now()
-  const { text } = await $.prompt.read()
+  // Should the box not answer, the pet must still walk and sleep.
+  const { text } = await $.prompt.read().catch(() => ({ text: '' }))
   if (desk.draft !== undefined && text !== desk.draft && text !== '') desk.typedAt = at
   desk.draft = text
   const isTyping = text !== '' && at - desk.typedAt < STOPPED_TYPING_MS
@@ -71,10 +72,6 @@ async function split($: $): Promise<void> {
   await update($, rallyState, rally => (rally === null ? newRally() : null))
   await change($, (pet, now) => ({ ...pet, touchedAt: now }))
 }
-
-/** A size in pixels that leaves `rest` pixels of the band free. A column is about 6 pixels wide, or a little more. */
-const fit = (columns: number, rest: number, least: number, most: number) =>
-  Math.min(most, Math.max(least, columns * 6 - rest))
 
 function twinLooks(rally: Rally): [left: Look, right: Look] {
   if (rally.phase === 'missed') return ['happy', 'sad']
@@ -165,59 +162,55 @@ export const register: Register = on => {
     const best = await read($, bestState)
     const { Box, Button, Svg, Text } = $.ui.resolve(e)
 
-    // `flex-end` in a box of no height pushes the buttons up, over the picture. They come after it, so they get the clicks.
-    // `left` is the pet's place, in percent of the picture's width.
-    const touchable = (source: string, width: number, left: number, alt: string, press: (kind: Touch) => Promise<void>) => (
-      <Box flexDirection="column">
-        <Svg source={source} width={width} height={PET_HEIGHT} alt={alt} />
-        <Box flexDirection="column" height={0} justifyContent="flex-end">
-          <Box flexDirection="row" flexWrap="nowrap">
-            <Box width={`${left}%`} flexShrink={0} />
-            <Box flexDirection="column">
-              {ZONES.map(([key, kind]) => <Button key={key} plain label={BLANK} onPress={() => press(kind)} />)}
-            </Box>
-          </Box>
-        </Box>
-      </Box>
-    )
     const action = (key: string, label: string, press: () => Promise<void>) => (
       <Button key={key} plain dimColor label={label} onPress={press} />
     )
-
-    if (rally !== null) {
-      const [left, right] = twinLooks(rally)
-      const court = fit(e.props.bodyColumns, 2 * PET_WIDTH, 60, 150)
-      const isNews = pet.look === 'cheer' || pet.look === 'wave'
+    // `flex-end` in a box of no height pushes the buttons up, over the picture. They come after it, so they get the clicks.
+    // They reach from `left` to `right`, shares of the band: all the way of a walk, or just the pet.
+    const stage = (source: string, alt: string, [left, right]: readonly [number, number], press: (kind: Touch) => Promise<void>) => {
+      const blanks = BLANK.repeat(PET_BLANKS + Math.floor((right - left) * e.props.bodyColumns * BLANKS_PER_COLUMN))
       return (
         <Box flexDirection="column">
-          <Box flexDirection="row" flexWrap="nowrap">
-            <Svg source={petSvg(left, 'purple', rally.flight)} width={PET_WIDTH} height={PET_HEIGHT} alt="Pip's twin" />
-            <Svg source={courtSvg(rally, court)} width={court} height={PET_HEIGHT} alt="The ball" />
-            {touchable(petSvg(right, 'red', rally.flight), PET_WIDTH, 0, 'Pip', () => play($, hit))}
-          </Box>
-          <Box flexDirection="row" gap={1} alignItems="center">
-            <Text>{isNews ? pet.says : rallyText(rally, best)}</Text>
-            {action('hit', 'Hit', () => play($, hit))}
-            {action('split', 'Join', () => split($))}
+          <Svg source={source} width={FULL_WIDTH} height={PET_HEIGHT} alt={alt} />
+          <Box flexDirection="column" height={0} justifyContent="flex-end">
+            <Box flexDirection="row" flexWrap="nowrap">
+              <Box width={3} flexShrink={0} />
+              <Box flexGrow={left * 100} />
+              <Box flexDirection="column" flexShrink={0}>
+                {ZONES.map(([key, kind]) => <Button key={key} plain label={blanks} onPress={() => press(kind)} />)}
+              </Box>
+              <Box flexGrow={(1 - left) * 100} />
+              <Box width={1} flexShrink={0} />
+            </Box>
           </Box>
         </Box>
       )
     }
 
-    const width = fit(e.props.bodyColumns, 140, LEFT_ROOM + PET_WIDTH + RIGHT_ROOM, 300)
-    const xOf = (spot: number) =>
-      LEFT_ROOM + Math.round(((width - LEFT_ROOM - PET_WIDTH - RIGHT_ROOM) * spot) / LAST_SPOT)
-    const x = xOf(pet.spot)
-    const source = petSvg(pet.look, 'red', pet.beat, { width, x, from: xOf(pet.from) })
-    return (
-      <Box flexDirection="row" flexWrap="nowrap" alignItems="center">
-        {touchable(source, width, Math.round((100 * x) / width), `Pip: ${pet.look}`, kind => touchPet($, kind))}
+    if (rally !== null) {
+      const [twin, me] = twinLooks(rally)
+      const isNews = pet.look === 'cheer' || pet.look === 'wave'
+      const says = isNews ? pet.says : rally.phase === 'missed' ? 'Oh no!' : ''
+      return (
         <Box flexDirection="column">
-          <Text bold={pet.look === 'scream' || pet.look === 'wave'}>{pet.says === '' ? ' ' : pet.says}</Text>
-          <Box flexDirection="row" flexWrap="nowrap" gap={1}>
-            {action('feed', 'Feed', () => touchPet($, 'feed'))}
-            {action('split', 'Split', () => split($))}
+          {stage(rallySvg(rally, twin, me, says), `Pip and its twin. ${says}`, [1, 1], () => play($, hit))}
+          <Box flexDirection="row" gap={1} alignItems="center">
+            {action('hit', 'Hit', () => play($, hit))}
+            {action('split', 'Join', () => split($))}
+            <Text>{rallyText(rally, best)}</Text>
           </Box>
+        </Box>
+      )
+    }
+
+    const [from, to] = [pet.from / LAST_SPOT, pet.spot / LAST_SPOT]
+    const source = petSvg(pet.look, pet.says, pet.beat, { from, to, ms: walkMs(pet) }, e.props.bodyColumns * 6)
+    return (
+      <Box flexDirection="column">
+        {stage(source, `Pip: ${pet.look}. ${pet.says}`, [Math.min(from, to), Math.max(from, to)], kind => touchPet($, kind))}
+        <Box flexDirection="row" flexWrap="nowrap" gap={1}>
+          {action('feed', 'Feed', () => touchPet($, 'feed'))}
+          {action('split', 'Split', () => split($))}
         </Box>
       </Box>
     )

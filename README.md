@@ -17,9 +17,9 @@ An unofficial fan project, not made or endorsed by Anthropic. Allen designed the
 | Feed | Eats and forgives you |
 | Split | Becomes two twins that pass a ball. Hit the ball as it comes back; it gets faster |
 | Type a prompt | Opens its laptop and types along, then holds it up when you send |
-| Nothing for 45 seconds | Falls asleep, and is grumpy if woken |
+| Nothing for 20 seconds | Falls asleep, and is grumpy if woken |
 
-Pip walks around while Claude works, waves when Claude needs an answer and cheers when Claude is done.
+Pip walks across the whole panel, at rest and while Claude works, and talks in a comic bubble. It, waves when Claude needs an answer and cheers when Claude is done.
 
 **Keyboard:** type `/pip` with `pet`, `tickle`, `poke`, `feed`, `split`, `hit`, `hide` or `show`. It also works while Claude is busy. Or move the focus to a button with Tab and press Enter.
 

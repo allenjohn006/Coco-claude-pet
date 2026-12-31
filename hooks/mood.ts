@@ -1,7 +1,7 @@
 import type { ClaudeStatus, Look, Pet } from '../types'
 
 // Every number that shapes Pip's temper is here.
-export const SLEEP_AFTER_MS = 45_000
+export const SLEEP_AFTER_MS = 20_000
 export const CALM_PER_SECOND = 4
 export const ANNOYED_AT = 40
 export const ANGRY_AT = 70
@@ -9,9 +9,11 @@ export const SCREAM_AT = 95
 /** Irritation left after a scream: still cross, but not screaming at every touch. */
 export const AFTER_SCREAM = 55
 /** Pip stands still this long after a touch, so it does not walk away from the next one. */
-export const STAY_AFTER_TOUCH_MS = 6_000
-export const LAST_SPOT = 5
-export const WALK_EVERY_MS = 5_000
+export const STAY_AFTER_TOUCH_MS = 3_000
+/** The band is this many steps wide, whatever its size. */
+export const LAST_SPOT = 10
+export const STEP_MS = 1_200
+export const REST_AFTER_WALK_MS = 2_000
 
 export type Touch = 'pet' | 'tickle' | 'poke' | 'feed'
 
@@ -33,9 +35,18 @@ export function irritationAt(pet: Pet, now: number): number {
   return Math.max(0, pet.irritation - calmed)
 }
 
+export const walkMs = (pet: Pet) => Math.abs(pet.spot - pet.from) * STEP_MS
+
+/** The same pet, stopped where its walk has brought it by now. */
+function halt(pet: Pet, now: number): Pet {
+  if (pet.from === pet.spot) return pet
+  const done = Math.min(1, Math.max(0, (now - pet.walkedAt) / walkMs(pet)))
+  const spot = Math.round((pet.from + (pet.spot - pet.from) * done) * 100) / 100
+  return { ...pet, spot, from: spot, walkedAt: now }
+}
+
 function show(pet: Pet, look: Look, says: string, until: number | null): Pet {
-  // A new look starts where the pet stands: only a walk has a way behind it.
-  return { ...pet, look, says, until, from: pet.spot, beat: pet.beat + 1 }
+  return { ...pet, look, says, until, beat: pet.beat + 1 }
 }
 
 /** The look Pip goes back to when nothing special is happening. */
@@ -47,7 +58,7 @@ function rest(pet: Pet): Pet {
 }
 
 export function touch(before: Pet, kind: Touch, now: number): Pet {
-  const pet = { ...before, touchedAt: now }
+  const pet = { ...halt(before, now), touchedAt: now }
   // Screaming, playing dead or sad, Pip ignores everything but food.
   if (['scream', 'dead', 'sad'].includes(before.look) && kind !== 'feed') return pet
 
@@ -73,19 +84,19 @@ export function touch(before: Pet, kind: Touch, now: number): Pet {
 /** The person began or stopped writing a prompt. A passing look ends first. */
 export function type(pet: Pet, isTyping: boolean, now: number): Pet {
   if (pet.isTyping === isTyping) return pet
-  const next = { ...pet, isTyping, touchedAt: now }
+  const next = { ...halt(pet, now), isTyping, touchedAt: now }
   return pet.until === null ? rest(next) : next
 }
 
 /** The prompt is on its way to Claude. */
 export function send(pet: Pet, now: number): Pet {
-  return show({ ...pet, isTyping: false, claude: 'working', touchedAt: now }, 'proud', 'On it!', now + PROUD_MS)
+  return show({ ...halt(pet, now), isTyping: false, claude: 'working', touchedAt: now }, 'proud', 'On it!', now + PROUD_MS)
 }
 
 /** Claude started, stopped or asked for something. `isDone` is a finished answer, not an interruption. */
 export function follow(pet: Pet, claude: ClaudeStatus, now: number, isDone = false): Pet {
   if (pet.claude === claude && !isDone) return pet
-  const next = { ...pet, claude, touchedAt: now }
+  const next = { ...halt(pet, now), claude, touchedAt: now }
   if (isDone) return show(next, 'cheer', 'Claude is done!', now + 4_000)
   return rest(next)
 }
@@ -98,11 +109,17 @@ export function tick(pet: Pet, now: number): Pet {
     if (pet.look === 'dead') return show(pet, 'sad', 'You are mean', now + SAD_MS)
     return rest(pet)
   }
+  if (pet.look !== 'idle' && pet.look !== 'working') return pet
+  if (pet.from !== pet.spot) return now - pet.walkedAt < walkMs(pet) ? pet : halt(pet, now)
   const quietFor = now - pet.touchedAt
-  if (pet.look === 'idle' && quietFor >= SLEEP_AFTER_MS) return show(pet, 'sleep', 'zzz', null)
-  if (pet.look === 'working' && quietFor >= STAY_AFTER_TOUCH_MS && now - pet.walkedAt >= WALK_EVERY_MS) {
-    const heading = pet.spot >= LAST_SPOT ? -1 : pet.spot <= 0 ? 1 : pet.heading
-    return { ...pet, heading, from: pet.spot, spot: pet.spot + heading, walkedAt: now, beat: pet.beat + 1 }
-  }
-  return pet
+  if (pet.look === 'idle' && quietFor >= SLEEP_AFTER_MS) return show(pet, 'sleep', '', null)
+  if (quietFor < STAY_AFTER_TOUCH_MS || now - pet.walkedAt < REST_AFTER_WALK_MS) return pet
+  return walk(pet, now)
+}
+
+/** Two to four steps, turning back at the ends. The length follows from `beat`, so a test can repeat it. */
+function walk(pet: Pet, now: number): Pet {
+  const heading = pet.spot >= LAST_SPOT ? -1 : pet.spot <= 0 ? 1 : pet.heading
+  const spot = Math.min(LAST_SPOT, Math.max(0, pet.spot + heading * (2 + (pet.beat % 3))))
+  return { ...pet, heading, from: pet.spot, spot, walkedAt: now, beat: pet.beat + 1 }
 }

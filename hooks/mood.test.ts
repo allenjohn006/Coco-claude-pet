@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { AFTER_SCREAM, LAST_SPOT, SLEEP_AFTER_MS, follow, irritationAt, newPet, send, tick, touch, type } from './mood'
+import { AFTER_SCREAM, LAST_SPOT, SLEEP_AFTER_MS, STEP_MS, follow, irritationAt, newPet, send, tick, touch, type } from './mood'
 
 test('poking on and on: hurt, annoyed, angry, a scream, plays dead, then is sad', () => {
   let pet = newPet(0)
@@ -24,10 +24,10 @@ test('irritation falls with time and never below zero', () => {
 
 test('left alone it sleeps, and waking it makes it grumpy', () => {
   const pet = newPet(0)
-  expect(tick(pet, SLEEP_AFTER_MS - 1)).toBe(pet)
+  expect(tick(pet, 2_900)).toBe(pet)
   const asleep = tick(pet, SLEEP_AFTER_MS)
   expect(asleep.look).toBe('sleep')
-  expect(touch(asleep, 'pet', 50_000).look).toBe('grumpy')
+  expect(touch(asleep, 'pet', 30_000).look).toBe('grumpy')
 })
 
 test('it follows Claude: works, waves for an answer, cheers at the end, rests', () => {
@@ -41,15 +41,17 @@ test('it follows Claude: works, waves for an answer, cheers at the end, rests', 
   expect(tick(pet, 5_000).look).toBe('idle')
 })
 
-test('it strolls only while Claude works, inside its patch', () => {
-  let pet = follow(newPet(0), 'working', 0)
-  const spots = new Set<number>()
-  for (let at = 1_000; at < 60_000; at += 1_000) {
-    pet = tick(pet, at)
-    spots.add(pet.spot)
+test('it walks the whole band, at rest and while Claude works, and never leaves it', () => {
+  for (const start of [newPet(0), follow(newPet(0), 'working', 0)]) {
+    let pet = start
+    const spots = new Set<number>()
+    for (let at = 1_000; at < 200_000; at += 1_000) {
+      pet = tick({ ...pet, touchedAt: Math.max(pet.touchedAt, at - 10_000) }, at)
+      spots.add(pet.spot)
+    }
+    expect(Math.min(...spots)).toBe(0)
+    expect(Math.max(...spots)).toBe(LAST_SPOT)
   }
-  expect(Math.min(...spots)).toBe(0)
-  expect(Math.max(...spots)).toBe(LAST_SPOT)
 })
 
 test('the laptop: out while you type, held up when you send, away after', () => {
@@ -69,9 +71,9 @@ test('typing waits for a passing look to end', () => {
   expect(tick(pet, 2_000).look).toBe('typing')
 })
 
-test('a walk goes one step, and a touch ends it where the pet stands', () => {
-  let pet = tick(follow(newPet(0), 'working', 0), 6_000)
-  expect([pet.from, pet.spot]).toEqual([0, 1])
-  pet = touch(pet, 'pet', 6_500)
+test('a touch stops the walk where the pet is by then', () => {
+  let pet = tick(newPet(0), 3_000)
+  expect([pet.from, pet.spot]).toEqual([0, 2])
+  pet = touch(pet, 'pet', 3_000 + STEP_MS)
   expect([pet.from, pet.spot]).toEqual([1, 1])
 })
