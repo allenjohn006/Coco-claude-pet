@@ -1,0 +1,41 @@
+export type Look =
+  | 'idle' | 'working' | 'sleep' | 'happy' | 'giggle' | 'dizzy' | 'annoyed' | 'angry'
+  | 'scream' | 'sulk' | 'grumpy' | 'eat' | 'wave' | 'cheer' | 'sad'
+
+/** What Claude is doing, as far as Pip knows. */
+export type ClaudeStatus = 'idle' | 'working' | 'waiting'
+
+export type Pet = {
+  look: Look
+  /** When a passing look ends; null for one that stays. */
+  until: number | null
+  /** What Pip says beside itself. */
+  says: string
+  /** 0 to 100, as of `irritatedAt`; it falls with time. */
+  irritation: number
+  irritatedAt: number
+  touchedAt: number
+  claude: ClaudeStatus
+  /** Steps from the left edge. */
+  spot: number
+  heading: 1 | -1
+  /** Grows with each reaction, so the same animation plays again. */
+  beat: number
+}
+
+export type Rally = {
+  /** ready: you hold the ball. out: it flies to the left twin. back: it flies to you. missed: it fell. */
+  phase: 'ready' | 'out' | 'back' | 'missed'
+  score: number
+  /** When the ball reaches the twin it flies to. */
+  lands: number
+  flightMs: number
+  /** Names the current flight, so an old timer does nothing. */
+  flight: number
+}
+
+declare module 'claude-code' {
+  interface PluginState {
+    'pip-pet': { pet: Pet; rally: Rally | null; best: number; isHidden: boolean }
+  }
+}
