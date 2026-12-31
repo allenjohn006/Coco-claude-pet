@@ -13,7 +13,7 @@ const LEFT_ROOM = 24
 const RIGHT_ROOM = 6
 
 export type Coat = 'red' | 'purple'
-type Colors = Record<string, string>
+export type Colors = Record<string, string>
 const COATS: Record<Coat, Colors> = {
   red: { B: '#d42b2c', A: '#e63748', D: '#a92526', P: '#e8485a' },
   purple: { B: '#8a2ea2', A: '#8f33a8', D: '#5f2075', P: '#b247c9' },
@@ -24,8 +24,12 @@ const FURIOUS: Record<Coat, Colors> = {
 }
 const FIXED: Colors = { K: '#160404', W: '#e07a50', T: '#8ab4dc', G: '#a3a3a1', g: '#666664', Y: '#e8a840', y: '#c07c2c' }
 
+/** The color of each letter of a pose. */
+export const colorsOf = (look: Look, coat: Coat): Colors =>
+  ({ ...COATS[coat], ...FIXED, ...(MOTIONS[look].isFurious && FURIOUS[coat]) })
+
 /** Cells to move a pose sideways, so its head stays over the same spot as the idle one's. */
-const SHIFT: Partial<Record<Pose, number>> = { sad: 2, laptop: -4, proud: -8 }
+export const SHIFT: Partial<Record<Pose, number>> = { sad: 2, laptop: -4, proud: -8 }
 
 /** Names the moving part a cell belongs to, or null for one that moves with the whole pet. */
 type Part = (row: number, column: number, letter: string) => string | null
@@ -44,7 +48,7 @@ const tap = (name: string, seconds: number, delay = 0) =>
 const standing: Motion = {
   pose: 'idle', css: breathe(2.4) + blink, part: (row, _, letter) => (letter === 'K' ? 'K' : upper(row)),
 }
-const MOTIONS: Record<Look, Motion> = {
+export const MOTIONS: Record<Look, Motion> = {
   idle: standing,
   working: standing,
   sleep: { pose: 'sleep', css: breathe(4), part: row => (row < 9 ? 'up' : null) },
@@ -164,8 +168,8 @@ function bubble(says: string, isLeft: boolean): string {
     `<text x="${x + width / 2}" y="20" text-anchor="middle" font-family="Consolas,monospace" font-size="13" font-weight="700" fill="${INK}">` +
     `${escaped(says)}</text></g>`
 }
-const INK = '#1d1512'
-const PAPER = '#f7f2e8'
+export const INK = '#1d1512'
+export const PAPER = '#f7f2e8'
 const SAY_CSS = '.say{animation:say .18s steps(3) both}@keyframes say{from{transform:translateY(8px);opacity:0}}'
 
 function dreams(): string {
@@ -181,8 +185,8 @@ export type Walk = { to: number; from: number; ms: number }
 
 /** One pet in its place. `id` keeps its styles apart from another pet's. */
 function petAt(id: string, look: Look, coat: Coat, { to, from, ms }: Walk, says: string, isLeft: boolean) {
-  const { pose, css, part, isFurious } = MOTIONS[look]
-  const colors = { ...COATS[coat], ...FIXED, ...(isFurious && FURIOUS[coat]) }
+  const { pose, css, part } = MOTIONS[look]
+  const colors = colorsOf(look, coat)
   const still = `<g class="pet">${poseSvg(pose, colors, part)}</g>${look === 'sleep' ? dreams() : ''}`
   const base = `.${id}{transform:${placeAt(to)}}` + scoped(css + (look === 'sleep' ? DREAM_CSS : '') + SAY_CSS, id)
   const wrap = (inside: string) => `<g class="at ${id}">${inside}${bubble(says, isLeft)}</g>`

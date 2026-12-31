@@ -14,9 +14,13 @@ There is no extra window to open. Coco makes no network or model calls, so it us
 |---|---|
 | Claude Code extension in Antigravity | Yes, this is where it was built and tried |
 | Claude Code extension in VS Code | It should work the same way, but nobody has tried it yet |
-| Claude Code in a terminal, or the desktop app | Not yet |
+| Claude Code in a terminal (CLI) on Windows | Yes |
+| Claude Code in a terminal on Linux or a Mac | It should work the same way, but nobody has tried it yet |
+| The desktop app | Not yet |
 
 You need a recent Claude Code. Coco was built and tested with version 2.1.358.
+
+<p align="center"><img src="docs/terminal.png" alt="Coco in the terminal, and the twins playing ball" width="600"></p>
 
 ## Install
 
@@ -27,7 +31,10 @@ claude plugin marketplace add allenjohn006/Coco-claude-pet
 claude plugin install coco-pet@coco-claude-pet
 ```
 
-Then reload your editor: press `Ctrl+Shift+P` (`Cmd+Shift+P` on a Mac) and run **Developer: Reload Window**. Open a Claude session and Coco is above the prompt.
+Then start Coco:
+
+- **In the terminal:** close Claude Code and run `claude` again. Coco is above the prompt.
+- **In the editor:** press `Ctrl+Shift+P` (`Cmd+Shift+P` on a Mac) and run **Developer: Reload Window**. Open a Claude session and Coco is above the prompt.
 
 Claude Code warns that the plugin may change tool calls. Coco listens to them to know when Claude is busy, and passes them on unchanged. See [Privacy](#privacy).
 
@@ -63,6 +70,21 @@ claude plugin uninstall coco-pet@coco-claude-pet
 | Waiting for your answer | Waves: "Claude needs you!" |
 | Done | Jumps: "Claude is done!" |
 
+### In the terminal
+
+Clicks need Claude Code's fullscreen layout: type `/tui fullscreen` to turn it on. In the classic layout, use the keys.
+
+**Keys:** press `Ctrl+X`, then `Tab`, to go to Coco. `Esc` takes you back to the prompt.
+
+| Key | Does | When |
+|---|---|---|
+| `f` | Feed | One Coco |
+| `p` `t` `k` | Pet, tickle, poke | One Coco, classic layout |
+| `s` | Split or join | Always |
+| `h` | Hit the ball | Two Cocos |
+
+Coco picks its size from the free rows in your window: big, small, or a single line of text such as `Coco (o_o)`. If your system or Claude Code is set to reduce motion, Coco stands still.
+
 ### Without a mouse
 
 Type `/coco` and one of these words:
@@ -83,6 +105,8 @@ Type `/coco` and one of these words:
 ## If something is wrong
 
 - **Coco does not appear:** reload the window and open a new Claude session. Run `claude plugin list` and check that `coco-pet` is enabled. Then try `/coco show`.
+- **Coco is only a line of text in the terminal:** the window is too short or too narrow for the picture. Make it bigger. A tall status line takes room too.
+- **Clicks do nothing in the terminal:** type `/tui fullscreen`, or use the keys.
 - **There is no sound:** that is expected. Coco has no sounds.
 - **Anything else:** [open an issue](https://github.com/allenjohn006/Coco-claude-pet/issues) with a screenshot and your version from `claude --version`.
 
@@ -101,7 +125,9 @@ If you already installed Coco from GitHub, uninstall it and run `claude plugin m
 | File | What it holds |
 |---|---|
 | `hooks/sprites.ts` | The poses, one letter for each pixel. Edit these to change the art |
-| `hooks/art.ts` | Colors and movement |
+| `hooks/art.ts` | Colors, moving parts and the editor's picture |
+| `hooks/cells.ts` | The terminal's picture, made of block characters |
+| `hooks/terminal.tsx` | Runs the picture inside the terminal |
 | `hooks/mood.ts` | How Coco feels: patience, sleep, walking |
 | `hooks/rally.ts` | The rules of the ball game |
 | `hooks/register.tsx` | Listens to Claude Code and draws the panel |

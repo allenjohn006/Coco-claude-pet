@@ -1,8 +1,8 @@
 {
   "name": "coco-pet",
   "displayName": "Coco",
-  "version": "0.2.0",
-  "description": "A small pet above the Claude Code prompt in VS Code editors. Pet it, tickle it, poke it, feed it, or split it into twins and play ball while Claude works.",
+  "version": "0.3.0",
+  "description": "A small pet above the Claude Code prompt, in VS Code editors and in the terminal. Pet it, tickle it, poke it, feed it, or split it into twins and play ball while Claude works.",
   "author": { "name": "allenjohn006", "url": "https://github.com/allenjohn006" },
   "homepage": "https://github.com/allenjohn006/Coco-claude-pet",
   "repository": "https://github.com/allenjohn006/Coco-claude-pet",

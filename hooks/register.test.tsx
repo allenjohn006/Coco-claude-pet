@@ -7,6 +7,11 @@ const BAND = {
 }
 const mounted = (surface: string) =>
   ({ plugin: 'coco-pet', component: 'AbovePrompt', requestId: 'above-prompt', surface, props: BAND }) as never
+/** The band in a terminal window with `maxRows` free, 24 or more of them for the big Coco. */
+const terminal = (maxRows: number, isFullscreen = true) => ({
+  plugin: 'coco-pet', component: 'AbovePrompt', requestId: 'above-prompt', surface: 'terminal' as const,
+  props: { ...BAND, maxRows }, viewport: { columns: 105, rows: 50, isFullscreen },
+}) as unknown as { plugin: string; component: 'AbovePrompt'; requestId: string; surface: 'terminal'; props: never }
 
 /** What stands in the prompt box; a test changes it. */
 const draft = { text: '' }
@@ -73,14 +78,12 @@ test('Coco follows the main turn and not a subagent', async ($, on) => {
   await ui.unmount()
 })
 
-test('other surfaces are left alone', async ($, on) => {
+test('the desktop app is left alone', async ($, on) => {
   engine(on)
   await $.session.start(START)
-  for (const surface of ['terminal', 'desktop']) {
-    const ui = await $.ui.mount(mounted(surface))
-    expect(await ui.find({ type: 'Text', text: /engine/ })).toBeDefined()
-    await ui.unmount()
-  }
+  const ui = await $.ui.mount(mounted('desktop'))
+  expect(await ui.find({ type: 'Text', text: /engine/ })).toBeDefined()
+  await ui.unmount()
 })
 
 type Node = { type?: string; props?: { height?: unknown }; children?: unknown[] }
@@ -133,5 +136,80 @@ test('typing brings the laptop out, a pause puts it away, and the text stays out
   expect(JSON.stringify(await ui.drawn()).includes('secret')).toBe(false)
   await $.turn.start({ text: 'my secret plan', turnId: 't1' } as never)
   expect(await look()).toBe('proud')
+  await ui.unmount()
+})
+
+test('terminal: a click on the head, body or feet reaches Coco, big and small, and one beside it does not', async ($, on) => {
+  const clock = engine(on)
+  await $.session.start(START)
+  // Where the idle Coco has its head, body and feet, in characters.
+  for (const [maxRows, x, ys] of [[24, 20, [5, 8, 11]], [10, 10, [2, 4, 5]]] as const) {
+    const ui = await $.ui.mount(terminal(maxRows))
+    const drawn = async () => JSON.stringify(await ui.drawn())
+    await ui.pointer({ type: 'down', x: 90, y: ys[1], button: 'left' })
+    expect(await drawn()).toContain('"look":"idle"')
+    for (const [i, says] of ['purr', 'Hehehe', 'Ow!'].entries()) {
+      await ui.pointer({ type: 'down', x, y: ys[i]!, button: 'left' })
+      expect(await drawn()).toContain(says)
+      await clock.advance(1_000)
+      await clock.advance(1_000)
+    }
+    await ui.unmount()
+  }
+})
+
+test('terminal: a rally by clicks, and Coco draws each frame', async ($, on) => {
+  const clock = engine(on)
+  await $.session.start(START)
+  const ui = await $.ui.mount(terminal(10))
+  await ui.press({ key: 'split' })
+  const click = () => ui.pointer({ type: 'down', x: 88, y: 4, button: 'left' })
+  await click()
+  await ui.advance(500)
+  await clock.advance(1_100)
+  await clock.advance(1_100)
+  await click()
+  expect(await ui.find({ type: 'Text', text: /Rally 1/ })).toBeDefined()
+  await ui.press({ key: 'split' })
+  expect(await ui.find({ key: 'feed' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('terminal: a message that names no zone does nothing', async ($, on) => {
+  engine(on)
+  await $.session.start(START)
+  const ui = await $.ui.mount(terminal(24))
+  for (const data of ['tail', { touch: 'poke' }, null]) await ui.post(data)
+  expect(JSON.stringify(await ui.drawn())).toContain('"look":"idle"')
+  await ui.unmount()
+})
+
+test('terminal: without clicks each touch has a key, and a tiny window gets one line', async ($, on) => {
+  const clock = engine(on)
+  await $.session.start(START)
+  const classic = await $.ui.mount(terminal(40, false))
+  for (const key of ['head', 'body', 'feet', 'feed', 'split']) expect(await classic.find({ key })).toBeDefined()
+  await classic.unmount()
+  const tiny = await $.ui.mount(terminal(4))
+  expect(await tiny.find({ type: 'Client' })).toBeUndefined()
+  await tiny.press({ key: 'feed' })
+  expect(await tiny.find({ type: 'Text', text: /Coco .*Nom nom nom/ })).toBeDefined()
+  await tiny.press({ key: 'split' })
+  await tiny.press({ key: 'hit' })
+  await clock.advance(1_100)
+  expect(await tiny.find({ type: 'Text', text: /Here it comes!/ })).toBeDefined()
+  await tiny.unmount()
+})
+
+test('terminal: the prompt text stays out of what is drawn', async ($, on) => {
+  const clock = engine(on)
+  await $.session.start(START)
+  const ui = await $.ui.mount(terminal(24))
+  await clock.advance(1_000)
+  draft.text = 'my secret plan'
+  await clock.advance(1_000)
+  const drawn = JSON.stringify(await ui.drawn())
+  expect(drawn).toContain('"look":"typing"')
+  expect(drawn.includes('secret')).toBe(false)
   await ui.unmount()
 })

@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added
+- Coco in the terminal (0.3.0): the same pet, moods and ball game above the prompt of the Claude Code CLI, because many people never open the editor panel ([ADR 0008](docs/decisions/0008-terminal-in-blocks.md)). Three sizes follow the room in the window, so it never pushes the conversation away.
+- Keys for every touch in the terminal, because its classic layout reports no clicks.
 - Allen's own pet design in 14 poses, red with a purple twin, in place of the green sprout.
 - Walking across the panel while Claude works, instead of hopping in place.
 - A laptop that opens while you type and is held up when you send, so the pet also reacts to you.
