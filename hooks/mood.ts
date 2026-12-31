@@ -11,17 +11,20 @@ export const AFTER_SCREAM = 55
 /** Pip stands still this long after a touch, so it does not walk away from the next one. */
 export const STAY_AFTER_TOUCH_MS = 6_000
 export const LAST_SPOT = 5
+export const WALK_EVERY_MS = 5_000
 
 export type Touch = 'pet' | 'tickle' | 'poke' | 'feed'
 
 const IRRITATES: Record<Touch, number> = { pet: -15, tickle: 10, poke: 20, feed: -30 }
 const SCREAM_MS = 1_800
-const SULK_MS = 3_500
+const DEAD_MS = 3_000
+const SAD_MS = 4_000
+const PROUD_MS = 2_000
 
 export function newPet(now: number): Pet {
   return {
     look: 'idle', until: null, says: '', irritation: 0, irritatedAt: now,
-    touchedAt: now, claude: 'idle', spot: 0, heading: 1, beat: 0,
+    touchedAt: now, claude: 'idle', isTyping: false, spot: 0, from: 0, walkedAt: now, heading: 1, beat: 0,
   }
 }
 
@@ -31,20 +34,22 @@ export function irritationAt(pet: Pet, now: number): number {
 }
 
 function show(pet: Pet, look: Look, says: string, until: number | null): Pet {
-  return { ...pet, look, says, until, beat: pet.beat + 1 }
+  // A new look starts where the pet stands: only a walk has a way behind it.
+  return { ...pet, look, says, until, from: pet.spot, beat: pet.beat + 1 }
 }
 
 /** The look Pip goes back to when nothing special is happening. */
 function rest(pet: Pet): Pet {
   if (pet.claude === 'waiting') return show(pet, 'wave', 'Claude needs you!', null)
+  if (pet.isTyping) return show(pet, 'typing', '', null)
   if (pet.claude === 'working') return show(pet, 'working', '', null)
   return show(pet, 'idle', '', null)
 }
 
 export function touch(before: Pet, kind: Touch, now: number): Pet {
   const pet = { ...before, touchedAt: now }
-  // Screaming or sulking, Pip ignores everything but food.
-  if ((before.look === 'scream' || before.look === 'sulk') && kind !== 'feed') return pet
+  // Screaming, playing dead or sad, Pip ignores everything but food.
+  if (['scream', 'dead', 'sad'].includes(before.look) && kind !== 'feed') return pet
 
   const irritation = Math.min(100, Math.max(0, irritationAt(before, now) + IRRITATES[kind]))
   const next = { ...pet, irritation, irritatedAt: now }
@@ -62,7 +67,19 @@ export function touch(before: Pet, kind: Touch, now: number): Pet {
   if (irritation >= ANNOYED_AT) return show(next, 'annoyed', 'Quit it', now + 1_500)
   return kind === 'tickle'
     ? show(next, 'giggle', 'Hehehe', now + 1_400)
-    : show(next, 'dizzy', 'Ow!', now + 1_400)
+    : show(next, 'hurt', 'Ow!', now + 1_400)
+}
+
+/** The person began or stopped writing a prompt. A passing look ends first. */
+export function type(pet: Pet, isTyping: boolean, now: number): Pet {
+  if (pet.isTyping === isTyping) return pet
+  const next = { ...pet, isTyping, touchedAt: now }
+  return pet.until === null ? rest(next) : next
+}
+
+/** The prompt is on its way to Claude. */
+export function send(pet: Pet, now: number): Pet {
+  return show({ ...pet, isTyping: false, claude: 'working', touchedAt: now }, 'proud', 'On it!', now + PROUD_MS)
 }
 
 /** Claude started, stopped or asked for something. `isDone` is a finished answer, not an interruption. */
@@ -77,14 +94,15 @@ export function follow(pet: Pet, claude: ClaudeStatus, now: number, isDone = fal
 export function tick(pet: Pet, now: number): Pet {
   if (pet.until !== null) {
     if (now < pet.until) return pet
-    if (pet.look === 'scream') return show(pet, 'sulk', '...', now + SULK_MS)
+    if (pet.look === 'scream') return show(pet, 'dead', '...', now + DEAD_MS)
+    if (pet.look === 'dead') return show(pet, 'sad', 'You are mean', now + SAD_MS)
     return rest(pet)
   }
   const quietFor = now - pet.touchedAt
   if (pet.look === 'idle' && quietFor >= SLEEP_AFTER_MS) return show(pet, 'sleep', 'zzz', null)
-  if (pet.look === 'working' && quietFor >= STAY_AFTER_TOUCH_MS) {
+  if (pet.look === 'working' && quietFor >= STAY_AFTER_TOUCH_MS && now - pet.walkedAt >= WALK_EVERY_MS) {
     const heading = pet.spot >= LAST_SPOT ? -1 : pet.spot <= 0 ? 1 : pet.heading
-    return { ...pet, heading, spot: pet.spot + heading, beat: pet.beat + 1 }
+    return { ...pet, heading, from: pet.spot, spot: pet.spot + heading, walkedAt: now, beat: pet.beat + 1 }
   }
   return pet
 }

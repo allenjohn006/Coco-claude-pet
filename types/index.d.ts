@@ -1,6 +1,6 @@
 export type Look =
-  | 'idle' | 'working' | 'sleep' | 'happy' | 'giggle' | 'dizzy' | 'annoyed' | 'angry'
-  | 'scream' | 'sulk' | 'grumpy' | 'eat' | 'wave' | 'cheer' | 'sad'
+  | 'idle' | 'working' | 'sleep' | 'happy' | 'giggle' | 'hurt' | 'annoyed' | 'angry' | 'scream'
+  | 'dead' | 'sad' | 'grumpy' | 'eat' | 'wave' | 'cheer' | 'typing' | 'proud'
 
 /** What Claude is doing, as far as Pip knows. */
 export type ClaudeStatus = 'idle' | 'working' | 'waiting'
@@ -16,8 +16,12 @@ export type Pet = {
   irritatedAt: number
   touchedAt: number
   claude: ClaudeStatus
-  /** Steps from the left edge. */
+  /** The person is writing a prompt. What they write is never kept. */
+  isTyping: boolean
+  /** Steps from the left edge, and the step it last walked from. */
   spot: number
+  from: number
+  walkedAt: number
   heading: 1 | -1
   /** Grows with each reaction, so the same animation plays again. */
   beat: number
@@ -36,6 +40,6 @@ export type Rally = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'pip-pet': { pet: Pet; rally: Rally | null; best: number; isHidden: boolean }
+    'pip-pet': { pet: Shaped<Pet>; rally: Rally | null; best: number; isHidden: boolean }
   }
 }

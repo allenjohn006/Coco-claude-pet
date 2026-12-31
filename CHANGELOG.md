@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Added
+- Allen's own pet design in 14 poses, red with a purple twin, in place of the green sprout.
+- Walking across the panel while Claude works, instead of hopping in place.
+- A laptop that opens while you type and is held up when you send, so the pet also reacts to you.
+- After a scream the pet plays dead, then cries, so too much poking has a consequence.
 - Pip above the prompt, with click zones on its head, body and feet, so it can be touched directly.
 - Irritation that grows with poking and fades with time, so reactions depend on how you treat it.
 - Sleep, strolling, and reactions to Claude working, waiting and finishing.

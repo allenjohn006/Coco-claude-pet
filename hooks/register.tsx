@@ -2,22 +2,26 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { ClaudeStatus, Look, Pet, Rally } from '../types'
-import { COURT_WIDTH, PET_HEIGHT, PET_WIDTH, courtSvg, petSvg } from './art'
-import { follow, newPet, tick, touch } from './mood'
+import { PET_HEIGHT, PET_WIDTH, courtSvg, petSvg } from './art'
+import { LAST_SPOT, follow, newPet, send, tick, touch, type } from './mood'
 import type { Touch } from './mood'
 import { hit, land, newRally, wait } from './rally'
 
-const petState = atom({ plugin: 'pip-pet', key: 'pet' } as const, newPet(0))
+const petState = atom({ plugin: 'pip-pet', key: 'pet' } as const, newPet(0), { shape: 'pet-2' })
 const rallyState = atom({ plugin: 'pip-pet', key: 'rally' } as const, null)
 const bestState = atom({ plugin: 'pip-pet', key: 'best' } as const, 0)
 const hiddenState = atom({ plugin: 'pip-pet', key: 'isHidden' } as const, false)
 
 const TICK_MS = 1_000
-const STEP = 3
+/** The laptop closes this long after the last change in the prompt box. */
+const STOPPED_TYPING_MS = 4_000
+/** Room at the pet's left for the laptop it holds up, and at its right for its longest leg. */
+const LEFT_ROOM = 24
+const RIGHT_ROOM = 6
 // The editor draws a button's label and nothing else, and ignores a picture inside it. So blank buttons lie
 // over the picture, in a box of no height. The picture itself must never sit in such a box: the editor caps
 // a picture at its parent's height. See docs/decisions/0004.
-const BLANK = '\u2003'.repeat(5)
+const BLANK = '\u2003'.repeat(6)
 const ZONES = [['head', 'pet'], ['body', 'tickle'], ['feet', 'poke']] as const
 const HELP = 'pet, tickle, poke, feed, split (or join), hit, hide, show'
 /** Tools that stop and wait for the person. */
@@ -35,6 +39,18 @@ async function change($: $, fn: (pet: Pet, now: number) => Pet): Promise<void> {
 const touchPet = ($: $, kind: Touch) => change($, (pet, now) => touch(pet, kind, now))
 const followClaude = ($: $, claude: ClaudeStatus, isDone = false) =>
   change($, (pet, now) => follow(pet, claude, now, isDone))
+
+/** What was in the prompt box at the last look: compared here in memory, never stored, logged or sent. */
+type Desk = { draft: string | undefined; typedAt: number }
+
+async function look($: $, desk: Desk): Promise<void> {
+  const at = await $.clock.now()
+  const { text } = await $.prompt.read()
+  if (desk.draft !== undefined && text !== desk.draft && text !== '') desk.typedAt = at
+  desk.draft = text
+  const isTyping = text !== '' && at - desk.typedAt < STOPPED_TYPING_MS
+  await change($, (pet, now) => tick(type(pet, isTyping, now), now))
+}
 
 async function play($: $, move: (rally: Rally, now: number) => Rally): Promise<void> {
   const now = await $.clock.now()
@@ -56,9 +72,13 @@ async function split($: $): Promise<void> {
   await change($, (pet, now) => ({ ...pet, touchedAt: now }))
 }
 
+/** A size in pixels that leaves `rest` pixels of the band free. A column is about 6 pixels wide, or a little more. */
+const fit = (columns: number, rest: number, least: number, most: number) =>
+  Math.min(most, Math.max(least, columns * 6 - rest))
+
 function twinLooks(rally: Rally): [left: Look, right: Look] {
-  if (rally.phase === 'missed') return ['giggle', 'sad']
-  return rally.phase === 'out' ? ['wave', 'happy'] : ['happy', 'idle']
+  if (rally.phase === 'missed') return ['happy', 'sad']
+  return rally.phase === 'out' ? ['wave', 'idle'] : ['idle', 'wave']
 }
 
 function rallyText(rally: Rally, best: number): string {
@@ -71,6 +91,7 @@ function rallyText(rally: Rally, best: number): string {
 export const register: Register = on => {
   // A background agent can outlive the turn, so its tools do not mean that Claude is busy.
   let isTurnRunning = false
+  const desk: Desk = { draft: undefined, typedAt: -Infinity }
   const status = (): ClaudeStatus => (isTurnRunning ? 'working' : 'idle')
 
   on('session.start', async ($, e, next) => {
@@ -82,7 +103,7 @@ export const register: Register = on => {
     await $.command.register({
       name: 'pip', description: 'Play with Pip', argumentHint: '[pet|tickle|poke|feed|split|hit|hide|show]', immediate: true,
     })
-    $.clock.every(TICK_MS, () => void change($, tick))
+    $.clock.every(TICK_MS, () => void look($, desk))
     return started
   }).catch(($, e, next) => next(e))
 
@@ -109,7 +130,8 @@ export const register: Register = on => {
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
       isTurnRunning = true
-      await followClaude($, 'working')
+      // Without a text the turn goes on from an earlier one, so there was nothing to send.
+      await (e.text === '' ? followClaude($, 'working') : change($, send))
     }
     return next(e)
   }).catch(($, e, next) => next(e))
@@ -144,12 +166,16 @@ export const register: Register = on => {
     const { Box, Button, Svg, Text } = $.ui.resolve(e)
 
     // `flex-end` in a box of no height pushes the buttons up, over the picture. They come after it, so they get the clicks.
-    const touchable = (source: string, alt: string, press: (kind: Touch) => Promise<void>) => (
+    // `left` is the pet's place, in percent of the picture's width.
+    const touchable = (source: string, width: number, left: number, alt: string, press: (kind: Touch) => Promise<void>) => (
       <Box flexDirection="column">
-        <Svg source={source} width={PET_WIDTH} height={PET_HEIGHT} alt={alt} />
+        <Svg source={source} width={width} height={PET_HEIGHT} alt={alt} />
         <Box flexDirection="column" height={0} justifyContent="flex-end">
-          <Box flexDirection="column">
-            {ZONES.map(([key, kind]) => <Button key={key} plain label={BLANK} onPress={() => press(kind)} />)}
+          <Box flexDirection="row" flexWrap="nowrap">
+            <Box width={`${left}%`} flexShrink={0} />
+            <Box flexDirection="column">
+              {ZONES.map(([key, kind]) => <Button key={key} plain label={BLANK} onPress={() => press(kind)} />)}
+            </Box>
           </Box>
         </Box>
       </Box>
@@ -160,13 +186,14 @@ export const register: Register = on => {
 
     if (rally !== null) {
       const [left, right] = twinLooks(rally)
+      const court = fit(e.props.bodyColumns, 2 * PET_WIDTH, 60, 150)
       const isNews = pet.look === 'cheer' || pet.look === 'wave'
       return (
         <Box flexDirection="column">
           <Box flexDirection="row" flexWrap="nowrap">
-            <Svg source={petSvg(left, 'peach', rally.flight)} width={PET_WIDTH} height={PET_HEIGHT} alt="Pip's twin" />
-            <Svg source={courtSvg(rally)} width={COURT_WIDTH} height={PET_HEIGHT} alt="The ball" />
-            {touchable(petSvg(right, 'mint', rally.flight), 'Pip', () => play($, hit))}
+            <Svg source={petSvg(left, 'purple', rally.flight)} width={PET_WIDTH} height={PET_HEIGHT} alt="Pip's twin" />
+            <Svg source={courtSvg(rally, court)} width={court} height={PET_HEIGHT} alt="The ball" />
+            {touchable(petSvg(right, 'red', rally.flight), PET_WIDTH, 0, 'Pip', () => play($, hit))}
           </Box>
           <Box flexDirection="row" gap={1} alignItems="center">
             <Text>{isNews ? pet.says : rallyText(rally, best)}</Text>
@@ -177,11 +204,14 @@ export const register: Register = on => {
       )
     }
 
+    const width = fit(e.props.bodyColumns, 140, LEFT_ROOM + PET_WIDTH + RIGHT_ROOM, 300)
+    const xOf = (spot: number) =>
+      LEFT_ROOM + Math.round(((width - LEFT_ROOM - PET_WIDTH - RIGHT_ROOM) * spot) / LAST_SPOT)
+    const x = xOf(pet.spot)
+    const source = petSvg(pet.look, 'red', pet.beat, { width, x, from: xOf(pet.from) })
     return (
       <Box flexDirection="row" flexWrap="nowrap" alignItems="center">
-        <Box flexDirection="column" marginLeft={pet.spot * STEP}>
-          {touchable(petSvg(pet.look, 'mint', pet.beat), `Pip: ${pet.look}`, kind => touchPet($, kind))}
-        </Box>
+        {touchable(source, width, Math.round((100 * x) / width), `Pip: ${pet.look}`, kind => touchPet($, kind))}
         <Box flexDirection="column">
           <Text bold={pet.look === 'scream' || pet.look === 'wave'}>{pet.says === '' ? ' ' : pet.says}</Text>
           <Box flexDirection="row" flexWrap="nowrap" gap={1}>
