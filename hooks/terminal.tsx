@@ -26,7 +26,7 @@ export default function Terminal(scene: Scene, surface: ClientSurface<{ stage: S
     })
     surface.onPointer(event => {
       if (event.type !== 'down' || event.button !== 'left') return
-      const zone = zoneAt(stage.scene, now(), event.x, event.y)
+      const zone = zoneAt(now(), event.x, event.y)
       if (zone !== null) surface.post(zone)
     })
   }

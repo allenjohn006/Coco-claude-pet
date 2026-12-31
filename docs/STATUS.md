@@ -7,13 +7,13 @@ Updated 2026-12-31.
 - **Checked outside the editor:** the new pet painted and clickable, alone, split, walking and in a narrow panel, with the panel's own code on Chromium 142.
 - **Installed:** 2026-12-31 from this folder (`coco-pet@coco-claude-pet`), which Claude Code reads in place.
 - **Seen in Antigravity by Allen:** the new pet, full-width walks and the speech bubble.
-- **Terminal (0.3.0, branch `feat/terminal`):** built and run in real Claude Code sessions on Windows, in a scripted terminal: all three touches in the tests, a real click on the feet, keys in both layouts, typing, walking and a rally. Allen has not judged the look and feel yet.
+- **Terminal (0.3.0, branch `feat/terminal`):** built and run in real Claude Code sessions on Windows, in a scripted terminal: all three touches in the tests, a real click on the feet, keys in both layouts, typing, walking and a rally. Allen found the first version too big, so Coco is now 8 characters wide and 3 rows tall. He has not judged the new size yet.
 - **Next:** Linux: install Claude Code in WSL Ubuntu, then check colors, mouse, tmux and SSH. After that CI, then more games.
 
 ## Known issues
 - Terminal: the classic layout reports no clicks, so it shows keys instead.
 - Terminal: `/coco hide` lasts for the session only, as in the editor.
-- Terminal: at the small size the faces are coarser, most of all the crying and typing ones.
+- Terminal: the faces are coarser than in the editor. Hurt and annoyed look much alike; the bubble tells them apart.
 - The laptop opens up to a second after you start to type.
 - The pet's body resembles Anthropic's Claude mascot. The repo is public, so decide on this before promoting it.
 - No sound: on Windows, Claude Code has no audio player for mods. The scream is text.

@@ -1,6 +1,6 @@
 # 0008: Draw Coco in the terminal with block characters, inside its drawing loop
 
-Status: accepted (2026-12-31)
+Status: accepted (2026-12-31); its sizes are superseded by [0009](0009-mascot-size-in-the-terminal.md)
 
 **Problem:** Coco must also live in the Claude Code CLI. The terminal cannot draw SVG, so the editor's picture is of no use there. It still needs color, smooth movement and clicks on the head, body and feet.
 

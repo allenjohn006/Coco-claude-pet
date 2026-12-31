@@ -83,7 +83,7 @@ Clicks need Claude Code's fullscreen layout: type `/tui fullscreen` to turn it o
 | `s` | Split or join | Always |
 | `h` | Hit the ball | Two Cocos |
 
-Coco picks its size from the free rows in your window: big, small, or a single line of text such as `Coco (o_o)`. If your system or Claude Code is set to reduce motion, Coco stands still.
+Coco is about as small as Claude's own mascot. In a very small window it becomes a single line of text, such as `Coco (o_o)`. If your system or Claude Code is set to reduce motion, Coco stands still.
 
 ### Without a mouse
 

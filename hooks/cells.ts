@@ -4,40 +4,35 @@ import type { Coat } from './art'
 import { SPRITES } from './sprites'
 import type { Pose } from './sprites'
 
-// The terminal's picture of Coco. It draws the poses of sprites.ts with block characters: see docs/decisions/0008.
-// All lengths are in letters of a pose, unless a name says columns or rows.
+// The terminal's picture of Coco, as small as Claude's own mascot. It draws the poses of sprites.ts with block
+// characters: see docs/decisions/0008 and 0009. A character shows 2 x 2 points, and a point stands for 2 x 3 letters of a pose.
+// Lengths are in points, unless a name says columns, rows or letters.
+const LETTERS_ACROSS = 2
+const LETTERS_DOWN = 3
 
-/** big: one character shows 1 x 2 letters. small: 2 x 4. line: no picture, only words. */
-export type Size = 'big' | 'small' | 'line'
-type Drawn = Exclude<Size, 'line'>
-const WIDE: Record<Drawn, 1 | 2> = { big: 1, small: 2 }
-
-export const STAGE_HEIGHT = 24
-export const stageRows = (size: Drawn) => STAGE_HEIGHT / (2 * WIDE[size])
+const STAGE_HEIGHT = 8
+export const STAGE_ROWS = STAGE_HEIGHT / 2
 
 /** Room at the pet's left for the laptop it holds up, and at its right for its longest leg. */
-const LEFT_ROOM = 8
-const PET_WIDTH = 32
-const RIGHT_ROOM = 2
+const LEFT_ROOM = 4
+const PET_WIDTH = 16
+const RIGHT_ROOM = 1
 const PLACE = LEFT_ROOM + PET_WIDTH + RIGHT_ROOM
-/** Rows left for the conversation decide the size, so Coco never fills a small window. */
-const BIG_FROM_ROWS = 18
-const SMALL_FROM_ROWS = 7
 /** The ball needs some way to fly. */
 const FLIGHT_ROOM = 16
+/** With fewer free rows than this Coco is one line of text, so it never fills a small window. */
+const PICTURE_FROM_ROWS = 6
 
-export function sizeFor(maxRows: number, columns: number, isFullscreen: boolean, isRally: boolean): Size {
+/** Whether the window has room for the picture. */
+export function hasRoom(maxRows: number, columns: number, isFullscreen: boolean, isRally: boolean): boolean {
   // On the main screen the band may take the whole window; Coco asks for half of it.
   const rows = isFullscreen ? maxRows : Math.floor(maxRows / 2)
-  const width = isRally ? 2 * PLACE + FLIGHT_ROOM : PLACE
-  if (rows >= BIG_FROM_ROWS && columns >= width) return 'big'
-  return rows >= SMALL_FROM_ROWS && columns * 2 >= width ? 'small' : 'line'
+  return rows >= PICTURE_FROM_ROWS && columns * 2 >= (isRally ? 2 * PLACE + FLIGHT_ROOM : PLACE)
 }
 
 export type Actor = { look: Look; coat: Coat; says: string; from: number; to: number; walkMs: number }
 /** What the terminal draws. A new `beat` starts the movement again. */
 export type Scene = {
-  size: Drawn
   columns: number
   beat: number
   actors: Actor[]
@@ -55,25 +50,29 @@ const hop = (ms: number, period: number, height: number): Shift => ({ dy: -Math.
 /** How the whole pet moves, `ms` after its look began. */
 function moveAll(look: Look, ms: number): Shift {
   switch (look) {
-    case 'happy': return hop(ms % 600, 600, 3)
-    case 'cheer': return hop(ms % 500, 500, 3)
+    case 'happy': return hop(ms % 600, 600, 1)
+    case 'cheer': return hop(ms % 500, 500, 1)
     case 'giggle': return shake(ms, 300)
     case 'grumpy': return shake(ms, 400)
     case 'angry': return shake(ms, 250)
     case 'scream': return shake(ms, 200)
-    case 'hurt': return ms < 700 ? hop(ms, 700, 4) : STILL
-    case 'dead': return ms < 350 ? { dy: -Math.round(5 * (1 - ms / 350)) } : STILL
+    case 'hurt': return ms < 700 ? hop(ms, 700, 2) : STILL
+    case 'dead': return ms < 350 ? { dy: -Math.round(2 * (1 - ms / 350)) } : STILL
     default: return STILL
   }
 }
 
-const BREATH_MS: Partial<Record<Look, number>> = { idle: 2_400, working: 2_400, sleep: 4_000, eat: 350 }
+/** One point is a sixth of Coco, so only sleep and chewing move it that far. Awake, a blink is enough. */
+const BREATH_MS: Partial<Record<Look, number>> = { sleep: 4_000, eat: 350 }
 
 /** How one part of the pet moves. The parts are named in art.ts. */
 function movePart(part: string | null, look: Look, ms: number): Shift {
   switch (part) {
     case 'K': return { isGone: ms % 4_000 >= 3_800 }
-    case 'up': return { dy: flips(ms, BREATH_MS[look] ?? 2_400) ? 1 : 0 }
+    case 'up': {
+      const period = BREATH_MS[look]
+      return { dy: period !== undefined && flips(ms, period) ? 1 : 0 }
+    }
     case 'foot': return { dy: flips(ms, 400) ? -1 : 0 }
     case 'far': return { dy: flips(ms, 300) ? -1 : 0 }
     case 'near': return { dy: flips(ms, 300) ? 0 : -1 }
@@ -85,7 +84,7 @@ function movePart(part: string | null, look: Look, ms: number): Shift {
     }
     case 'T': {
       const fallen = (ms % 1_400) / 1_400
-      return { dy: Math.round(fallen * 7), isGone: fallen > 0.85 }
+      return { dy: Math.round(fallen * 2), isGone: fallen > 0.85 }
     }
     case 'b1': return { isGone: ms >= 700 }
     case 'b2': return { isGone: ms >= 1_400 }
@@ -95,39 +94,71 @@ function movePart(part: string | null, look: Look, ms: number): Shift {
 }
 
 type Color = string
-/** Points of color, `width` x `height`; a missing one shows the terminal's own background. `used` has the columns drawn in, by row. */
-type Canvas = { width: number; height: number; tall: 1 | 2; points: (Color | undefined)[]; used: Set<number>[] }
+/** Points of color, `width` across; a missing one shows the terminal's own background. `used` has the columns drawn in, by row of points. */
+type Canvas = { width: number; points: (Color | undefined)[]; used: Set<number>[] }
 
 function dot(canvas: Canvas, x: number, y: number, color: Color): void {
-  const row = Math.floor(y / canvas.tall)
-  if (x < 0 || x >= canvas.width || row < 0 || row >= canvas.height) return
-  canvas.points[row * canvas.width + x] = color
-  canvas.used[row]!.add(Math.floor(x / canvas.tall))
+  if (x < 0 || x >= canvas.width || y < 0 || y >= STAGE_HEIGHT) return
+  canvas.points[y * canvas.width + x] = color
+  canvas.used[y]!.add(Math.floor(x / 2))
 }
 
 /** Where a pose stands, before it moves. */
 type Spot = { pose: Pose; left: number; top: number; right: number }
 
 function spotOf(pose: Pose, x: number): Spot {
-  const rows: readonly string[] = SPRITES[pose]
-  const left = x + (SHIFT[pose] ?? 0)
-  return { pose, left, top: STAGE_HEIGHT - rows.length, right: left + Math.max(...rows.map(row => row.length)) }
+  const left = x + (SHIFT[pose] ?? 0) / LETTERS_ACROSS
+  const { width, height } = miniOf(pose)
+  return { pose, left, top: STAGE_HEIGHT - height, right: left + width }
 }
 
-type Point = { row: number; column: number; letter: string }
-const pointsOf = new Map<Pose, Point[]>()
-
-/** The filled letters of a pose, eyes and tear last, over everything that moves with them. Read once: this runs for every frame. */
-function points(pose: Pose): Point[] {
-  const known = pointsOf.get(pose)
-  if (known !== undefined) return known
-  const all = SPRITES[pose].flatMap((line, row) =>
-    [...line].map((letter, column) => ({ row, column, letter })).filter(({ letter }) => letter !== '.'))
-  const sorted = [...all.filter(it => !isDetail(it.letter)), ...all.filter(it => isDetail(it.letter))]
-  pointsOf.set(pose, sorted)
-  return sorted
-}
+/** One point of a small pose. `from` is the letter it stands for, by which art.ts names its part. */
+type Point = { x: number; y: number; letter: string; from: { row: number; column: number } }
+type Mini = { width: number; height: number; points: Point[] }
+const minis = new Map<Pose, Mini>()
 const isDetail = (letter: string) => letter === 'K' || letter === 'T'
+
+/** A pose made small, eyes and tear last, over everything that moves with them. Made once: this is asked for every frame. */
+function miniOf(pose: Pose): Mini {
+  const known = minis.get(pose)
+  if (known !== undefined) return known
+  const lines: readonly string[] = SPRITES[pose]
+  const width = Math.ceil(Math.max(...lines.map(line => line.length)) / LETTERS_ACROSS)
+  const height = Math.ceil(lines.length / LETTERS_DOWN)
+  // The feet stand on the ground, so spare room goes to the top.
+  const spare = height * LETTERS_DOWN - lines.length
+  const points: Point[] = []
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const point = pointOf(lines, y * LETTERS_DOWN - spare, x * LETTERS_ACROSS)
+      if (point !== null) points.push({ x, y, ...point })
+    }
+  }
+  points.sort((a, b) => Number(isDetail(a.letter)) - Number(isDetail(b.letter)))
+  const mini = { width, height, points }
+  minis.set(pose, mini)
+  return mini
+}
+
+/** The letter that stands for a block of them. Eyes and the tear win early, for they make the face. */
+function pointOf(lines: readonly string[], top: number, left: number): Pick<Point, 'letter' | 'from'> | null {
+  const found = new Map<string, { count: number; from: Point['from'] }>()
+  let filled = 0
+  for (let row = Math.max(0, top); row < top + LETTERS_DOWN; row++) {
+    for (let column = left; column < left + LETTERS_ACROSS; column++) {
+      const letter = lines[row]?.[column] ?? '.'
+      if (letter === '.') continue
+      filled++
+      const known = found.get(letter)
+      found.set(letter, { count: (known?.count ?? 0) + 1, from: known?.from ?? { row, column } })
+    }
+  }
+  const third = (LETTERS_ACROSS * LETTERS_DOWN) / 3
+  if (filled < third) return null
+  const common = [...found].sort(([, a], [, b]) => b.count - a.count)[0]!
+  const letter = found.has('T') ? 'T' : (found.get('K')?.count ?? 0) >= third ? 'K' : common[0]
+  return { letter, from: found.get(letter)!.from }
+}
 
 /** The moving parts each look has, by their names in art.ts. */
 const partsOf = new Map<Look, string[]>()
@@ -136,7 +167,8 @@ function parts(look: Look): string[] {
   const known = partsOf.get(look)
   if (known !== undefined) return known
   const { pose, part } = MOTIONS[look]
-  const names = new Set(points(pose).flatMap(({ row, column, letter }) => [part?.(row, column, letter), part?.(row, column, 'B')]))
+  const names = new Set(miniOf(pose).points.flatMap(({ letter, from: { row, column } }) =>
+    [part?.(row, column, letter), part?.(row, column, 'B')]))
   const list = [...names].filter(name => typeof name === 'string')
   partsOf.set(look, list)
   return list
@@ -151,7 +183,7 @@ function placed(actor: Actor, width: number, ms: number, isStill: boolean): Plac
   const isWalking = done < 1 && from !== to
   const pose = isWalking ? (flips(ms, 400) ? 'walkB' : 'walkA') : MOTIONS[look].pose
   const spot = spotOf(pose, LEFT_ROOM + Math.round((width - PLACE) * (from + (to - from) * done)))
-  const dreams = look !== 'sleep' ? 0 : isStill ? 3 : Math.floor(ms / 1_000) % 4
+  const dreams = look !== 'sleep' ? 0 : isStill ? 2 : Math.floor(ms / 1_000) % 3
   if (isStill || isWalking) return { spot, all: STILL, own: {}, dreams }
   return { spot, all: moveAll(look, ms), own: Object.fromEntries(parts(look).map(name => [name, movePart(name, look, ms)])), dreams }
 }
@@ -161,14 +193,14 @@ function drawPose(canvas: Canvas, { spot, all, own }: Placed, { look, coat }: Ac
   const part = MOTIONS[look].pose === spot.pose ? MOTIONS[look].part : undefined
   const x = spot.left + (all.dx ?? 0)
   const y = spot.top + (all.dy ?? 0)
-  const put = (row: number, column: number, letter: string, color: Color) => {
-    const shift = own[part?.(row, column, letter) ?? ''] ?? STILL
-    if (!shift.isGone) dot(canvas, x + column + (shift.dx ?? 0), y + row + (shift.dy ?? 0), color)
+  const put = (point: Point, letter: string, color: Color) => {
+    const shift = own[part?.(point.from.row, point.from.column, letter) ?? ''] ?? STILL
+    if (!shift.isGone) dot(canvas, x + point.x + (shift.dx ?? 0), y + point.y + (shift.dy ?? 0), color)
   }
-  for (const { row, column, letter } of points(spot.pose)) {
+  for (const point of miniOf(spot.pose).points) {
     // Skin lies under the eyes and the tear, for when they blink or fall.
-    if (isDetail(letter)) put(row, column, 'B', colors.B!)
-    put(row, column, letter, colors[letter]!)
+    if (isDetail(point.letter)) put(point, 'B', colors.B!)
+    put(point, point.letter, colors[point.letter]!)
   }
 }
 
@@ -176,12 +208,12 @@ function drawPose(canvas: Canvas, { spot, all, own }: Placed, { look, coat }: Ac
 type Label = { column: number; row: number; text: string; color: Color; back?: Color }
 
 /** The speech bubble: beside the pet, on the side with room for it. */
-function bubble(says: string, spot: Spot, size: Drawn, columns: number): Label[] {
+function bubble(says: string, spot: Spot, columns: number): Label[] {
   if (says === '') return []
   const text = ` ${says} `
-  const row = Math.floor(spot.top / (2 * WIDE[size]))
-  const right = Math.ceil(spot.right / WIDE[size]) + 1
-  const left = Math.floor(spot.left / WIDE[size]) - 1 - text.length
+  const row = Math.floor(spot.top / 2)
+  const right = Math.ceil(spot.right / 2) + 1
+  const left = Math.floor(spot.left / 2) - 1 - text.length
   const isRight = right + text.length <= columns
   const column = isRight ? right : Math.max(0, left)
   return [
@@ -190,36 +222,35 @@ function bubble(says: string, spot: Spot, size: Drawn, columns: number): Label[]
   ]
 }
 
-function dreams(spot: Spot, size: Drawn, count: number): Label[] {
-  const column = Math.floor((spot.left + 6) / WIDE[size])
-  const row = Math.floor(spot.top / (2 * WIDE[size]))
-  return ['z', 'z', 'Z'].slice(0, count)
+function dreams(spot: Spot, count: number): Label[] {
+  const column = Math.floor((spot.left + 3) / 2)
+  const row = Math.floor(spot.top / 2)
+  return ['z', 'Z'].slice(0, count)
     .map((text, i) => ({ column: column - i, row: row - 1 - i, text, color: '#e9cfc0' }))
 }
 
-const BALL = ['.YY.', 'YYYY', 'YYYY', '.YY.']
+/** The ball looks square, for a point is twice as tall as it is wide. */
+const BALL = { width: 4, height: 2 }
 
 type Place = { x: number; y: number }
 
-function ballAt(ball: NonNullable<Scene['ball']>, width: number, tall: number, ms: number, isStill: boolean): Place {
+function ballAt(ball: NonNullable<Scene['ball']>, width: number, ms: number, isStill: boolean): Place {
   const near = PLACE - 1
-  const far = width - PLACE - 3
-  const ground = STAGE_HEIGHT - BALL.length
+  const far = width - PLACE - BALL.width + 1
+  const ground = STAGE_HEIGHT - BALL.height
   if (ball.phase === 'ready') return { x: far, y: ground }
   if (ball.phase === 'missed') return { x: Math.round(width * 0.7), y: ground }
   const time = Math.min(1, ms / ball.flightMs)
   // With less motion the ball is on one side, then on the other, so the game can still be played.
   const done = isStill ? Math.round(time) : time
   const [from, to] = ball.phase === 'out' ? [far, near] : [near, far]
-  const y = ground - 4 - 48 * done * (1 - done)
-  // Whole points only, or the small ball loses its shape.
-  return { x: Math.round(from + (to - from) * done), y: Math.round(y / tall) * tall }
+  return { x: Math.round(from + (to - from) * done), y: Math.round(ground - 1 - 20 * done * (1 - done)) }
 }
 
 function drawBall(canvas: Canvas, { x, y }: Place): void {
-  BALL.forEach((line, row) => [...line].forEach((letter, column) => {
-    if (letter !== '.') dot(canvas, x + column, y + row, '#e8a840')
-  }))
+  for (let i = 0; i < BALL.width * BALL.height; i++) {
+    dot(canvas, x + (i % BALL.width), y + Math.floor(i / BALL.width), '#e8a840')
+  }
 }
 
 /** A piece of one row in one style. */
@@ -257,34 +288,32 @@ function joined(cells: Run[]): Run[] {
 export type Moment = { pets: Placed[]; ball: Place | null }
 
 /** The scene `ms` after its beat began. With `isStill` nothing moves by itself. */
-export function momentAt({ size, columns, actors, ball }: Scene, ms: number, isStill = false): Moment {
-  const width = columns * WIDE[size]
+export function momentAt({ columns, actors, ball }: Scene, ms: number, isStill = false): Moment {
+  const width = columns * 2
   return {
     pets: actors.map(actor => placed(actor, width, ms, isStill)),
-    ball: ball === null ? null : ballAt(ball, width, WIDE[size], ms, isStill),
+    ball: ball === null ? null : ballAt(ball, width, ms, isStill),
   }
 }
 
-export function frameOf({ size, columns, actors }: Scene, { pets, ball }: Moment): Run[][] {
-  const wide = WIDE[size]
-  const rows = stageRows(size)
+export function frameOf({ columns, actors }: Scene, { pets, ball }: Moment): Run[][] {
+  const width = columns * 2
   const canvas: Canvas = {
-    width: columns * wide, height: rows * 2, tall: wide,
-    points: new Array(columns * wide * rows * 2).fill(undefined), used: Array.from({ length: rows * 2 }, () => new Set<number>()),
+    width, points: new Array(width * STAGE_HEIGHT).fill(undefined), used: Array.from({ length: STAGE_HEIGHT }, () => new Set<number>()),
   }
   pets.forEach((pet, i) => drawPose(canvas, pet, actors[i]!))
   if (ball !== null) drawBall(canvas, ball)
   const labels = pets.flatMap((pet, i) =>
-    [...dreams(pet.spot, size, pet.dreams), ...bubble(actors[i]!.says, pet.spot, size, columns)])
+    [...dreams(pet.spot, pet.dreams), ...bubble(actors[i]!.says, pet.spot, columns)])
 
   const grid: Run[][] = []
-  for (let row = 0; row < rows; row++) {
+  for (let row = 0; row < STAGE_ROWS; row++) {
     const cells: Run[] = new Array(columns).fill(BLANK)
-    const upper = row * 2 * canvas.width
-    const lower = upper + canvas.width
+    const upper = row * 2 * width
+    const lower = upper + width
     // Only where something was drawn: most of the stage is empty.
     for (const column of new Set([...canvas.used[row * 2]!, ...canvas.used[row * 2 + 1]!])) {
-      const [left, right] = [column * wide, column * wide + wide - 1]
+      const [left, right] = [column * 2, column * 2 + 1]
       cells[column] = character([
         canvas.points[upper + left], canvas.points[upper + right], canvas.points[lower + left], canvas.points[lower + right],
       ])
@@ -300,13 +329,10 @@ export function frameOf({ size, columns, actors }: Scene, { pets, ball }: Moment
 }
 
 /** What a click on a character of the stage hits. */
-export function zoneAt({ size }: Scene, { pets }: Moment, column: number, row: number): Zone | null {
-  const wide = WIDE[size]
-  const x = column * wide
-  const y = row * 2 * wide
-  const spot = pets.map(pet => pet.spot).find(it => x + wide > it.left && x < it.right && y + 2 * wide > it.top)
+export function zoneAt({ pets }: Moment, column: number, row: number): Zone | null {
+  const spot = pets.map(pet => pet.spot).find(it => column * 2 + 2 > it.left && column * 2 < it.right && row * 2 + 2 > it.top)
   if (spot === undefined) return null
-  const share = (y + wide - spot.top) / (STAGE_HEIGHT - spot.top)
+  const share = (row * 2 + 1 - spot.top) / (STAGE_HEIGHT - spot.top)
   return share < 1 / 3 ? 'head' : share < 2 / 3 ? 'body' : 'feet'
 }
 

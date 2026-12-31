@@ -7,7 +7,7 @@ const BAND = {
 }
 const mounted = (surface: string) =>
   ({ plugin: 'coco-pet', component: 'AbovePrompt', requestId: 'above-prompt', surface, props: BAND }) as never
-/** The band in a terminal window with `maxRows` free, 24 or more of them for the big Coco. */
+/** The band in a terminal window with `maxRows` free. */
 const terminal = (maxRows: number, isFullscreen = true) => ({
   plugin: 'coco-pet', component: 'AbovePrompt', requestId: 'above-prompt', surface: 'terminal' as const,
   props: { ...BAND, maxRows }, viewport: { columns: 105, rows: 50, isFullscreen },
@@ -139,23 +139,21 @@ test('typing brings the laptop out, a pause puts it away, and the text stays out
   await ui.unmount()
 })
 
-test('terminal: a click on the head, body or feet reaches Coco, big and small, and one beside it does not', async ($, on) => {
+test('terminal: a click on the head, body or feet reaches Coco, and one beside it does not', async ($, on) => {
   const clock = engine(on)
   await $.session.start(START)
-  // Where the idle Coco has its head, body and feet, in characters.
-  for (const [maxRows, x, ys] of [[24, 20, [5, 8, 11]], [10, 10, [2, 4, 5]]] as const) {
-    const ui = await $.ui.mount(terminal(maxRows))
-    const drawn = async () => JSON.stringify(await ui.drawn())
-    await ui.pointer({ type: 'down', x: 90, y: ys[1], button: 'left' })
-    expect(await drawn()).toContain('"look":"idle"')
-    for (const [i, says] of ['purr', 'Hehehe', 'Ow!'].entries()) {
-      await ui.pointer({ type: 'down', x, y: ys[i]!, button: 'left' })
-      expect(await drawn()).toContain(says)
-      await clock.advance(1_000)
-      await clock.advance(1_000)
-    }
-    await ui.unmount()
+  const ui = await $.ui.mount(terminal(10))
+  const drawn = async () => JSON.stringify(await ui.drawn())
+  await ui.pointer({ type: 'down', x: 90, y: 2, button: 'left' })
+  expect(await drawn()).toContain('"look":"idle"')
+  // The rows of the idle Coco's head, body and feet.
+  for (const [y, says] of [[1, 'purr'], [2, 'Hehehe'], [3, 'Ow!']] as const) {
+    await ui.pointer({ type: 'down', x: 5, y, button: 'left' })
+    expect(await drawn()).toContain(says)
+    await clock.advance(1_000)
+    await clock.advance(1_000)
   }
+  await ui.unmount()
 })
 
 test('terminal: a rally by clicks, and Coco draws each frame', async ($, on) => {
@@ -163,7 +161,7 @@ test('terminal: a rally by clicks, and Coco draws each frame', async ($, on) => 
   await $.session.start(START)
   const ui = await $.ui.mount(terminal(10))
   await ui.press({ key: 'split' })
-  const click = () => ui.pointer({ type: 'down', x: 88, y: 4, button: 'left' })
+  const click = () => ui.pointer({ type: 'down', x: 93, y: 2, button: 'left' })
   await click()
   await ui.advance(500)
   await clock.advance(1_100)

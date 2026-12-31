@@ -3,7 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { ClaudeStatus, Look, Pet, Rally } from '../types'
 import { FULL_WIDTH, PET_HEIGHT, petSvg, rallySvg } from './art'
-import { FACES, sizeFor, stageRows } from './cells'
+import { FACES, STAGE_ROWS, hasRoom } from './cells'
 import type { Actor, Scene } from './cells'
 import { LAST_SPOT, follow, newPet, send, tick, touch, type, walkMs } from './mood'
 import type { Touch } from './mood'
@@ -96,16 +96,16 @@ function rallyText(rally: Rally, best: number): string {
 }
 
 /** The same scene as the editor's, for the terminal's own drawing module. */
-function sceneOf(size: Scene['size'], columns: number, pet: Pet, rally: Rally | null): Scene {
+function sceneOf(columns: number, pet: Pet, rally: Rally | null): Scene {
   const at = (look: Look, coat: Actor['coat'], says: string, to: number, from = to, ms = 0): Actor =>
     ({ look, coat, says, from, to, walkMs: ms })
   if (rally === null) {
     const me = at(pet.look, 'red', pet.says, pet.spot / LAST_SPOT, pet.from / LAST_SPOT, walkMs(pet))
-    return { size, columns, beat: pet.beat, actors: [me], ball: null }
+    return { columns, beat: pet.beat, actors: [me], ball: null }
   }
   const [twin, me] = twinLooks(rally)
   const actors = [at(twin, 'purple', '', 0), at(me, 'red', rallySays(pet, rally), 1)]
-  return { size, columns, beat: rally.flight, actors, ball: { phase: rally.phase, flightMs: rally.flightMs } }
+  return { columns, beat: rally.flight, actors, ball: { phase: rally.phase, flightMs: rally.flightMs } }
 }
 
 export const register: Register = on => {
@@ -246,7 +246,7 @@ export const register: Register = on => {
     const { Box, Button, Client, Text } = $.ui.resolve(e)
     const { bodyColumns, maxRows } = e.props
     const isFullscreen = e.viewport?.isFullscreen === true
-    const size = sizeFor(maxRows, bodyColumns, isFullscreen, rally !== null)
+    const isPicture = hasRoom(maxRows, bodyColumns, isFullscreen, rally !== null)
 
     const action = (key: string, hotkey: string, label: string, press: () => Promise<void>) => (
       <Button key={key} plain dimColor hotkey={hotkey} label={label} onPress={press} />
@@ -255,12 +255,12 @@ export const register: Register = on => {
     const says = rally === null ? pet.says : rallySays(pet, rally) || (rally.phase === 'back' ? 'Here it comes!' : '')
     return (
       <Box flexDirection="column">
-        {size !== 'line' && (
-          <Client key="stage" module="./terminal.tsx" width={bodyColumns} height={stageRows(size)}
-            props={sceneOf(size, bodyColumns, pet, rally)} />
+        {isPicture && (
+          <Client key="stage" module="./terminal.tsx" width={bodyColumns} height={STAGE_ROWS}
+            props={sceneOf(bodyColumns, pet, rally)} />
         )}
         <Box flexDirection="row" flexWrap="nowrap" gap={2}>
-          {size === 'line' && <Text wrap="end">{`Coco ${FACES[pet.look]} ${says}`.trimEnd()}</Text>}
+          {!isPicture && <Text wrap="end">{`Coco ${FACES[pet.look]} ${says}`.trimEnd()}</Text>}
           {rally !== null && action('hit', 'h', 'Hit', () => play($, hit))}
           {rally === null && action('feed', 'f', 'Feed', () => touchPet($, 'feed'))}
           {rally === null && !isFullscreen && ZONES.map(([key, kind]) =>
