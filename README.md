@@ -1,54 +1,124 @@
-# QE-claude-pet
+<h1 align="center">Coco</h1>
 
-Pip is a small pet that stands on top of the Claude Code prompt box in VS Code editors, including Antigravity. You can play with it while Claude works. There is no extra window to open.
+<p align="center"><b>A virtual pet that lives inside Claude Code, right above your prompt.</b></p>
 
-![All poses](docs/poses.png)
+<p align="center"><img src="docs/coco.svg" alt="Coco walking and saying hello" width="700"></p>
 
-An unofficial fan project, not made or endorsed by Anthropic. Allen designed the pet with Gemini.
+Claude often needs a minute or two to work: too short to start something else, too long to just watch. Coco keeps you company in that time. You can pet it, tickle it, annoy it, feed it and play ball with it. It also shows when Claude needs you and when Claude is done.
 
-## Play
+There is no extra window to open. Coco makes no network or model calls, so it uses none of your tokens.
 
-| You do | Pip does |
+## Works in
+
+| Where | Supported |
 |---|---|
-| Click its head | Jumps for joy, and calms down |
-| Click its body | Giggles |
-| Click its feet | "Ow!" |
-| Keep poking | Gets annoyed, then angry, then screams, plays dead and cries |
-| Feed | Eats and forgives you |
-| Split | Becomes two twins that pass a ball. Hit the ball as it comes back; it gets faster |
-| Type a prompt | Opens its laptop and types along, then holds it up when you send |
-| Nothing for 20 seconds | Falls asleep, and is grumpy if woken |
+| Claude Code extension in Antigravity | Yes, this is where it was built and tried |
+| Claude Code extension in VS Code | It should work the same way, but nobody has tried it yet |
+| Claude Code in a terminal, or the desktop app | Not yet |
 
-Pip walks across the whole panel, at rest and while Claude works, and talks in a comic bubble. It, waves when Claude needs an answer and cheers when Claude is done.
-
-**Keyboard:** type `/pip` with `pet`, `tickle`, `poke`, `feed`, `split`, `hit`, `hide` or `show`. It also works while Claude is busy. Or move the focus to a button with Tab and press Enter.
+You need a recent Claude Code. Coco was built and tested with version 2.1.358.
 
 ## Install
 
-In Claude Code, with the path of your clone:
+Run these two commands in a terminal:
 
 ```
-/plugin marketplace add C:\path\to\QE-claude-pet
-/plugin install pip-pet@qe-claude-pet
+claude plugin marketplace add allenjohn006/Coco-claude-pet
+claude plugin install coco-pet@coco-claude-pet
 ```
 
-Needs a Claude Code version that draws mods in the VS Code panel. Built and tested against 2.1.358.
+Then reload your editor: press `Ctrl+Shift+P` (`Cmd+Shift+P` on a Mac) and run **Developer: Reload Window**. Open a Claude session and Coco is above the prompt.
 
-## How it works
+Claude Code warns that the plugin may change tool calls. Coco listens to them to know when Claude is busy, and passes them on unchanged. See [Privacy](#privacy).
 
-It is a Claude Code mod: a plugin whose code draws in Claude's own interface.
+**Update**
 
-- `hooks/register.tsx` listens to Claude Code's events and draws the band.
-- `hooks/mood.ts` decides how Pip feels. `hooks/rally.ts` holds the rules of the ball game. Both are pure functions.
-- `hooks/sprites.ts` holds the poses as pixel grids. `hooks/art.ts` turns them into animated SVG.
+```
+claude plugin marketplace update coco-claude-pet
+claude plugin update coco-pet@coco-claude-pet
+```
 
-It makes no network or model calls, and uses no tokens. To open the laptop, it checks once a second whether the text in the prompt box has changed. The text is compared in memory and never stored, logged or sent.
+**Remove**
 
-## Test
+```
+claude plugin uninstall coco-pet@coco-claude-pet
+```
+
+## Play
+
+| You do | Coco does |
+|---|---|
+| Click its head | Jumps for joy, and calms down if it was cross |
+| Click its body | Giggles |
+| Click its feet | "Ow!" |
+| Keep poking | Gets annoyed, then furious, then screams, plays dead and cries |
+| **Feed** | Eats, and forgives you |
+| **Split** | A purple twin joins for a ball game. Press **Hit** or click Coco as the ball comes back. It gets faster |
+| Type a prompt | Opens its laptop and types along, then holds it up when you send |
+| Nothing for 20 seconds | Falls asleep, and is grumpy when woken |
+
+| Claude is | Coco |
+|---|---|
+| Working | Stays awake and walks around |
+| Waiting for your answer | Waves: "Claude needs you!" |
+| Done | Jumps: "Claude is done!" |
+
+### Without a mouse
+
+Type `/coco` and one of these words:
+
+`pet` `tickle` `poke` `feed` `split` `join` `hit` `hide` `show`
+
+`/coco hide` puts Coco away and `/coco show` brings it back.
+
+## All poses
+
+![Coco's 14 poses in red and purple](docs/poses.png)
+
+## Privacy
+
+- Nothing leaves your computer: there are no network calls and no tracking.
+- To open the laptop, Coco checks once a second whether the text in the prompt box has changed. The text is compared in memory only. It is never saved, logged or sent, and a test checks that it stays out of the saved state.
+
+## If something is wrong
+
+- **Coco does not appear:** reload the window and open a new Claude session. Run `claude plugin list` and check that `coco-pet` is enabled. Then try `/coco show`.
+- **There is no sound:** that is expected. Coco has no sounds.
+- **Anything else:** [open an issue](https://github.com/allenjohn006/Coco-claude-pet/issues) with a screenshot and your version from `claude --version`.
+
+## Change it yourself
+
+Coco is a Claude Code mod: a plugin that draws in Claude's own interface. It is written in TypeScript, with no dependencies and no build step.
+
+```
+git clone https://github.com/allenjohn006/Coco-claude-pet
+claude plugin marketplace add ./Coco-claude-pet
+claude plugin install coco-pet@coco-claude-pet
+```
+
+If you already installed Coco from GitHub, uninstall it and run `claude plugin marketplace remove coco-claude-pet` first. Claude Code then reads your copy, so reload the window to see a change.
+
+| File | What it holds |
+|---|---|
+| `hooks/sprites.ts` | The poses, one letter for each pixel. Edit these to change the art |
+| `hooks/art.ts` | Colors and movement |
+| `hooks/mood.ts` | How Coco feels: patience, sleep, walking |
+| `hooks/rally.ts` | The rules of the ball game |
+| `hooks/register.tsx` | Listens to Claude Code and draws the panel |
+
+Check your change:
 
 ```
 claude plugin validate .
 claude plugin test .
 ```
 
-Why it is built this way: [docs/decisions](docs/decisions). What is next: [docs/STATUS.md](docs/STATUS.md).
+The reasons behind the design are in [docs/decisions](docs/decisions), and what comes next is in [docs/STATUS.md](docs/STATUS.md).
+
+## Credits and license
+
+Made by [Allen](https://github.com/allenjohn006), who designed Coco with Gemini. The code was written with Claude Code.
+
+Released under the [MIT License](LICENSE): you may use, change and share it, as long as you keep the license text.
+
+Coco is an unofficial fan project. It is not made or endorsed by Anthropic.

@@ -2,14 +2,14 @@ export type Look =
   | 'idle' | 'working' | 'sleep' | 'happy' | 'giggle' | 'hurt' | 'annoyed' | 'angry' | 'scream'
   | 'dead' | 'sad' | 'grumpy' | 'eat' | 'wave' | 'cheer' | 'typing' | 'proud'
 
-/** What Claude is doing, as far as Pip knows. */
+/** What Claude is doing, as far as Coco knows. */
 export type ClaudeStatus = 'idle' | 'working' | 'waiting'
 
 export type Pet = {
   look: Look
   /** When a passing look ends; null for one that stays. */
   until: number | null
-  /** What Pip says beside itself. */
+  /** What Coco says beside itself. */
   says: string
   /** 0 to 100, as of `irritatedAt`; it falls with time. */
   irritation: number
@@ -40,6 +40,6 @@ export type Rally = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'pip-pet': { pet: Shaped<Pet>; rally: Rally | null; best: number; isHidden: boolean }
+    'coco-pet': { pet: Shaped<Pet>; rally: Rally | null; best: number; isHidden: boolean }
   }
 }

@@ -34,7 +34,7 @@ vscode-pets is also on [Open VSX](https://open-vsx.org/extension/tonybaloney/vsc
 - [Tamagotchi-style activities](https://github.com/tonybaloney/vscode-pets/issues/137) (+16), closed as completed.
 - Less space taken: [no need for another panel](https://github.com/tonybaloney/vscode-pets/issues/4) (+44), closed as completed. A later issue still asks [why the pet is in a panel](https://github.com/tonybaloney/vscode-pets/issues/250).
 
-**What reviews say (Verified):** very little is wrong. Of the 100 marketplace reviews we could read (126 exist), 98 give five stars. The one three-star review says the pets are throwaway decorations with no bond. So the case for Pip rests on feature requests, not on unhappy users.
+**What reviews say (Verified):** very little is wrong. Of the 100 marketplace reviews we could read (126 exist), 98 give five stars. The one three-star review says the pets are throwaway decorations with no bond. So the case for Coco rests on feature requests, not on unhappy users.
 
 **Where they fall short technically:**
 - vscode-pets has no link to Claude Code in the source files we read, and its only touch reaction is the swipe on hover. (Verified in `src/panel/main.ts`)
@@ -45,18 +45,18 @@ vscode-pets is also on [Open VSX](https://open-vsx.org/extension/tonybaloney/vsc
 
 ## Our angle
 
-Pip lives inside Claude Code, on top of the prompt box. There is no window to open, which also answers the "no extra panel" request.
+Coco lives inside Claude Code, on top of the prompt box. There is no window to open, which also answers the "no extra panel" request.
 
 1. **Touch with a mood.** Head, body and feet react differently, and too much poking ends in a scream. Clicks work through invisible buttons over the picture ([ADR 0004](decisions/0004-buttons-in-the-flat-box.md)).
-2. **Awareness of Claude.** Pip plays while Claude works, waves when Claude needs an answer and cheers when it is done, so you can look away and still notice the end.
-3. **A two-pet ball game.** Pip splits into twins that pass a ball. A rally fits into a one-minute wait.
+2. **Awareness of Claude.** Coco plays while Claude works, waves when Claude needs an answer and cheers when it is done, so you can look away and still notice the end.
+3. **A two-pet ball game.** Coco splits into twins that pass a ball. A rally fits into a one-minute wait.
 
 An earlier version of this page proposed an editor extension based on vscode-pets. That was dropped: it needs its own view ([ADR 0001](decisions/0001-claude-code-mod.md)).
 
 ## Rights
 
 - No code or art from the projects above is used.
-- Pip is an original character. It is not Anthropic's Claude mascot or Talking Tom, and the project is unofficial.
+- Allen designed Coco with Gemini. The project is unofficial and not made or endorsed by Anthropic.
 
 ## Not checked
 

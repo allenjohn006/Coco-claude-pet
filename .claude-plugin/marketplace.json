@@ -1,7 +1,7 @@
 {
-  "name": "qe-claude-pet",
+  "name": "coco-claude-pet",
   "owner": { "name": "allenjohn006" },
   "plugins": [
-    { "name": "pip-pet", "source": "./", "description": "A small pet you can play with above the Claude Code prompt." }
+    { "name": "coco-pet", "source": "./", "description": "A small pet you can play with above the Claude Code prompt." }
   ]
 }

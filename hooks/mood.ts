@@ -1,6 +1,6 @@
 import type { ClaudeStatus, Look, Pet } from '../types'
 
-// Every number that shapes Pip's temper is here.
+// Every number that shapes Coco's temper is here.
 export const SLEEP_AFTER_MS = 20_000
 export const CALM_PER_SECOND = 4
 export const ANNOYED_AT = 40
@@ -8,7 +8,7 @@ export const ANGRY_AT = 70
 export const SCREAM_AT = 95
 /** Irritation left after a scream: still cross, but not screaming at every touch. */
 export const AFTER_SCREAM = 55
-/** Pip stands still this long after a touch, so it does not walk away from the next one. */
+/** Coco stands still this long after a touch, so it does not walk away from the next one. */
 export const STAY_AFTER_TOUCH_MS = 3_000
 /** The band is this many steps wide, whatever its size. */
 export const LAST_SPOT = 10
@@ -49,7 +49,7 @@ function show(pet: Pet, look: Look, says: string, until: number | null): Pet {
   return { ...pet, look, says, until, beat: pet.beat + 1 }
 }
 
-/** The look Pip goes back to when nothing special is happening. */
+/** The look Coco goes back to when nothing special is happening. */
 function rest(pet: Pet): Pet {
   if (pet.claude === 'waiting') return show(pet, 'wave', 'Claude needs you!', null)
   if (pet.isTyping) return show(pet, 'typing', '', null)
@@ -59,7 +59,7 @@ function rest(pet: Pet): Pet {
 
 export function touch(before: Pet, kind: Touch, now: number): Pet {
   const pet = { ...halt(before, now), touchedAt: now }
-  // Screaming, playing dead or sad, Pip ignores everything but food.
+  // Screaming, playing dead or sad, Coco ignores everything but food.
   if (['scream', 'dead', 'sad'].includes(before.look) && kind !== 'feed') return pet
 
   const irritation = Math.min(100, Math.max(0, irritationAt(before, now) + IRRITATES[kind]))

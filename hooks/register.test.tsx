@@ -6,7 +6,7 @@ const BAND = {
   scroll: { offset: 0, bodyRows: 12 }, view: {},
 }
 const mounted = (surface: string) =>
-  ({ plugin: 'pip-pet', component: 'AbovePrompt', requestId: 'above-prompt', surface, props: BAND }) as never
+  ({ plugin: 'coco-pet', component: 'AbovePrompt', requestId: 'above-prompt', surface, props: BAND }) as never
 
 /** What stands in the prompt box; a test changes it. */
 const draft = { text: '' }
@@ -16,7 +16,7 @@ function engine(on: On) {
   draft.text = ''
   const clock = mock.clock(on, { now: 1_000_000 })
   on('prompt.read', () => ({ value: { text: draft.text, cursor: 0 } }))
-  on('command.register', () => ({ value: { command: 'pip' } }))
+  on('command.register', () => ({ value: { command: 'coco' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
@@ -29,7 +29,7 @@ function engine(on: On) {
 }
 const START = { cwd: '/', surface: 'vscode', isInteractive: true } as never
 
-test('a press on the head, body or feet reaches Pip', async ($, on) => {
+test('a press on the head, body or feet reaches Coco', async ($, on) => {
   const clock = engine(on)
   await $.session.start(START)
   const ui = await $.ui.mount(mounted('vscode'))
@@ -59,7 +59,7 @@ test('split, play a point, miss the next, join', async ($, on) => {
   await ui.unmount()
 })
 
-test('Pip follows the main turn and not a subagent', async ($, on) => {
+test('Coco follows the main turn and not a subagent', async ($, on) => {
   engine(on)
   await $.session.start(START)
   const ui = await $.ui.mount(mounted('vscode'))
@@ -103,11 +103,11 @@ test('no picture sits in a box with a height, alone or split', async ($, on) => 
   await ui.unmount()
 })
 
-test("a background agent's tool leaves a resting Pip alone; Claude's own wakes it", async ($, on) => {
+test("a background agent's tool leaves a resting Coco alone; Claude's own wakes it", async ($, on) => {
   engine(on)
   await $.session.start(START)
   const ui = await $.ui.mount(mounted('vscode'))
-  const looks = async () => JSON.stringify(await ui.drawn()).match(/Pip: (\w+)/)?.[1]
+  const looks = async () => JSON.stringify(await ui.drawn()).match(/Coco: (\w+)/)?.[1]
   await $.tool.run({ tool: 'Bash', tool_use_id: 'u1', command: 'ls', agentId: 'a1' } as never)
   expect(await looks()).toBe('idle')
   await $.tool.run({ tool: 'Bash', tool_use_id: 'u2', command: 'ls' } as never)
@@ -121,7 +121,7 @@ test('typing brings the laptop out, a pause puts it away, and the text stays out
   on('state.set', (_, e, next) => { written.push(e); return next(e) })
   await $.session.start(START)
   const ui = await $.ui.mount(mounted('vscode'))
-  const look = async () => JSON.stringify(await ui.drawn()).match(/Pip: (\w+)/)?.[1]
+  const look = async () => JSON.stringify(await ui.drawn()).match(/Coco: (\w+)/)?.[1]
   await clock.advance(1_000)
   expect(await look()).toBe('idle')
   draft.text = 'my secret plan'

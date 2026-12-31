@@ -7,10 +7,10 @@ import { LAST_SPOT, follow, newPet, send, tick, touch, type, walkMs } from './mo
 import type { Touch } from './mood'
 import { hit, land, newRally, wait } from './rally'
 
-const petState = atom({ plugin: 'pip-pet', key: 'pet' } as const, newPet(0), { shape: 'pet-3' })
-const rallyState = atom({ plugin: 'pip-pet', key: 'rally' } as const, null)
-const bestState = atom({ plugin: 'pip-pet', key: 'best' } as const, 0)
-const hiddenState = atom({ plugin: 'pip-pet', key: 'isHidden' } as const, false)
+const petState = atom({ plugin: 'coco-pet', key: 'pet' } as const, newPet(0), { shape: 'pet-3' })
+const rallyState = atom({ plugin: 'coco-pet', key: 'rally' } as const, null)
+const bestState = atom({ plugin: 'coco-pet', key: 'best' } as const, 0)
+const hiddenState = atom({ plugin: 'coco-pet', key: 'isHidden' } as const, false)
 
 const TICK_MS = 1_000
 /** The laptop closes this long after the last change in the prompt box. */
@@ -94,33 +94,33 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     const now = await $.clock.now()
-    // A reload keeps the state but not the timers: put Pip and the ball down where they are.
+    // A reload keeps the state but not the timers: put Coco and the ball down where they are.
     await update($, petState, pet => (pet.touchedAt === 0 ? newPet(now) : pet))
     await update($, rallyState, rally => (rally === null ? null : newRally(rally.flight + 1)))
     await $.command.register({
-      name: 'pip', description: 'Play with Pip', argumentHint: '[pet|tickle|poke|feed|split|hit|hide|show]', immediate: true,
+      name: 'coco', description: 'Play with Coco', argumentHint: '[pet|tickle|poke|feed|split|hit|hide|show]', immediate: true,
     })
     $.clock.every(TICK_MS, () => void look($, desk))
     return started
   }).catch(($, e, next) => next(e))
 
-  on('command.run', { command: 'pip' }, async ($, e) => {
+  on('command.run', { command: 'coco' }, async ($, e) => {
     const word = e.args.trim().toLowerCase()
     switch (word) {
       case 'pet': case 'tickle': case 'poke': case 'feed':
         await touchPet($, word)
-        return { text: `Pip: ${(await read($, petState)).says}` }
+        return { text: `Coco: ${(await read($, petState)).says}` }
       case 'split': case 'join':
         await split($)
-        return { text: (await read($, rallyState)) === null ? 'One Pip again.' : 'Two Pips! /pip hit to play.' }
+        return { text: (await read($, rallyState)) === null ? 'One Coco again.' : 'Two Cocos! /coco hit to play.' }
       case 'hit':
         await play($, hit)
-        return { text: (await read($, rallyState)) === null ? 'Split Pip first: /pip split' : 'Hit!' }
+        return { text: (await read($, rallyState)) === null ? 'Split Coco first: /coco split' : 'Hit!' }
       case 'hide': case 'show':
         await update($, hiddenState, () => word === 'hide')
-        return { text: word === 'hide' ? 'Pip is hidden. /pip show brings it back.' : 'Pip is back.' }
+        return { text: word === 'hide' ? 'Coco is hidden. /coco show brings it back.' : 'Coco is back.' }
       default:
-        return { text: `Try /pip with one of: ${HELP}` }
+        return { text: `Try /coco with one of: ${HELP}` }
     }
   })
 
@@ -193,7 +193,7 @@ export const register: Register = on => {
       const says = isNews ? pet.says : rally.phase === 'missed' ? 'Oh no!' : ''
       return (
         <Box flexDirection="column">
-          {stage(rallySvg(rally, twin, me, says), `Pip and its twin. ${says}`, [1, 1], () => play($, hit))}
+          {stage(rallySvg(rally, twin, me, says), `Coco and its twin. ${says}`, [1, 1], () => play($, hit))}
           <Box flexDirection="row" gap={1} alignItems="center">
             {action('hit', 'Hit', () => play($, hit))}
             {action('split', 'Join', () => split($))}
@@ -207,7 +207,7 @@ export const register: Register = on => {
     const source = petSvg(pet.look, pet.says, pet.beat, { from, to, ms: walkMs(pet) }, e.props.bodyColumns * 6)
     return (
       <Box flexDirection="column">
-        {stage(source, `Pip: ${pet.look}. ${pet.says}`, [Math.min(from, to), Math.max(from, to)], kind => touchPet($, kind))}
+        {stage(source, `Coco: ${pet.look}. ${pet.says}`, [Math.min(from, to), Math.max(from, to)], kind => touchPet($, kind))}
         <Box flexDirection="row" flexWrap="nowrap" gap={1}>
           {action('feed', 'Feed', () => touchPet($, 'feed'))}
           {action('split', 'Split', () => split($))}
@@ -216,10 +216,10 @@ export const register: Register = on => {
     )
   }).catch(($, e, next) => next(e))
 
-  // Pip stands on top of the other plugins' rows.
+  // Coco stands on top of the other plugins' rows.
   on('ui.render', { component: 'AbovePromptList' }, ($, e, next) => {
-    const isPip = (row: { plugin: string }) => row.plugin === 'pip-pet'
-    const rows = [...e.props.rows.filter(isPip), ...e.props.rows.filter(row => !isPip(row))]
+    const isCoco = (row: { plugin: string }) => row.plugin === 'coco-pet'
+    const rows = [...e.props.rows.filter(isCoco), ...e.props.rows.filter(row => !isCoco(row))]
     return next({ ...e, props: { ...e.props, rows } })
   }).catch(($, e, next) => next(e))
 }
